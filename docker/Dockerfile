@@ -11,7 +11,7 @@ ARG USER_GID=$USER_UID
 ARG JDK_PROVIDER=openjdk
 ARG OPENJDK_VERSION=21
 ARG TOOL_SOURCE=default
-ARG APPIUM_VERSION=3.3.0
+ARG APPIUM_VERSION=3.9.1
 ENV JAVA_HOME=/usr/local/java/current \
     NVM_DIR=/usr/local/nvm \
     PYTHON_PATH=/usr/local/python/current \
@@ -27,7 +27,8 @@ RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" PROVIDER="$JDK_PROVIDER" VERS
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/nodejs/install.sh
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/python/install.sh
 RUN _REMOTE_USER="$USERNAME" bash /tmp/features/ssh/install.sh
-RUN _REMOTE_USER="$USERNAME" bash /tmp/features/kvm/install.sh
+# Fedora can assign the legacy KVM GIDs to PipeWire. Use the runtime device group instead.
+RUN if [ ! -f /etc/fedora-release ]; then _REMOTE_USER="$USERNAME" bash /tmp/features/kvm/install.sh; fi
 RUN _REMOTE_USER="$USERNAME" VERSION="$APPIUM_VERSION" bash /tmp/features/appium/install.sh
 RUN rm -rf /tmp/features
 

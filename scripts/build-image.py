@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Execute image builds and Compose operations using one resolved configuration."""
 import os
+import json
 from pathlib import Path
 import shutil
-import shlex
 import subprocess
 import sys
 import tempfile
 
-from build_config import ROOT, SYSTEMS, DESKTOPS, argument_parser, read_env, write_env, resolve_config, prompt_config, validate_build_config, RuntimeConfig, resolve_runtime_config
+from build_config import ROOT, JDK_VERSIONS, SYSTEMS, DESKTOPS, argument_parser, read_env, write_env, resolve_config, prompt_config, validate_build_config, RuntimeConfig, resolve_runtime_config
 
 
 def run(args, *, cwd=ROOT, env=None, capture=False):
@@ -23,20 +23,33 @@ def build_desktop(config, publish):
     # The child owns its recipe; temporary configuration cannot dirty its checkout.
     with tempfile.TemporaryDirectory(prefix="android-desktop-build-") as temporary:
         context = Path(temporary) / "desktop"
-        shutil.copytree(source, context, symlinks=True, ignore=shutil.ignore_patterns(".git", ".env*", "build"))
-        # The pinned child reads Bash assignments, while our own configuration is dotenv.
-        values = {"DOCKER_USERNAME": config.namespace, "CURRENT_DATE": config.timestamp, "TZ": config.timezone}
+        def ignore_artifacts(directory, names):
+            ignored = shutil.ignore_patterns(".git", ".env*")(directory, names)
+            if Path(directory) == source and "build" in names:
+                ignored.add("build")
+            return ignored
+        shutil.copytree(source, context, symlinks=True, ignore=ignore_artifacts)
+        # Stage literal configuration without reading the dependency checkout's .env.
+        values = {"DOCKER_USERNAME": config.namespace, "TZ": config.timezone}
+        # Bookworm LXQt uses Qt 5. Adapt only the temporary Android build context.
+        if (config.system, config.version, config.desktop) == ("debian", "bookworm", "lxqt"):
+            recipe = context / "docker/dockerfiles/x11/lxqt/debian.Dockerfile"
+            if recipe.is_symlink() or context.resolve() not in recipe.resolve().parents:
+                raise ValueError("Expected a regular LXQt Dockerfile")
+            content = recipe.read_text(encoding="utf-8")
+            if " qt6-svg-plugins" in content:
+                recipe.write_text(content.replace(" qt6-svg-plugins", " libqt5svg5"), encoding="utf-8")
         child_env = context / ".env"
-        child_env.write_text("".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items()), encoding="utf-8")
+        child_env.write_text("".join(f"{key}={json.dumps(value)}\n" for key, value in values.items()), encoding="utf-8")
         child_env.chmod(0o600)
-        args = ["bash", "scripts/build-image.sh", "-s", config.system, "-v", config.version,
+        args = ["-s", config.system, "-v", config.version,
                 "-d", config.desktop, "--image-variant", "x11", "--cn-mirror" if config.china else "--no-cn-mirror"]
         if config.latest:
             args += ["--latest"]
         if not config.snapshot:
             args += ["--no-snapshot"]
         args += ["-P", "-m"] if publish else ["-b"]
-        run(args, cwd=context)
+        run([sys.executable, ROOT / "scripts/build-desktop.py", config.timestamp, *args], cwd=context)
 
 
 def build_image(config, args):
@@ -68,7 +81,13 @@ def compose_command(project_name=None):
 
 
 def compose_environment(config, path):
-    return {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(path.resolve())}
+    env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(path.resolve())}
+    if not env.get("KVM_GID"):
+        try:
+            env["KVM_GID"] = str(Path("/dev/kvm").stat().st_gid)
+        except FileNotFoundError:
+            pass
+    return env
 
 
 def start_stack(config, args, env):
@@ -90,7 +109,7 @@ def start_stack(config, args, env):
 def complete(args, parser):
     values = {
         "system": tuple(SYSTEMS), "version": SYSTEMS[args.system][2] if args.system else tuple(dict.fromkeys(v for row in SYSTEMS.values() for v in row[2])),
-        "desktop": DESKTOPS, "jdk-provider": ("openjdk", "temurin"), "jdk-version": ("8", "11", "17", "21", "25"),
+        "desktop": DESKTOPS, "jdk-provider": ("openjdk", "temurin"), "jdk-version": JDK_VERSIONS,
         "options": tuple(option for action in parser._actions for option in action.option_strings if option != "--completion"),
     }
     print(" ".join(values[args.completion]))

@@ -25,7 +25,9 @@ class ComposeConfigTests(unittest.TestCase):
                     config = resolve_config(argument_parser().parse_args(["-s", system, "--namespace", namespace]), {}, {})
                     write_env(self.path, config.persisted())
                     env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(self.path)}
+                    env["KVM_GID"] = "1234"
                     service = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]["android"]
+                    self.assertEqual(service["group_add"], ["1234"])
                     self.assertEqual(service["image"], config.image_ref)
                     targets = [volume["target"] for volume in service["volumes"]]
                     self.assertIn(f"{config.home}/Android/Sdk", targets)

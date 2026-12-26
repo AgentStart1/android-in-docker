@@ -70,9 +70,74 @@ class BuildConfigTests(unittest.TestCase):
                 self.resolve(args)
 
     def test_unavailable_recipes_are_rejected_before_building(self):
-        for args in (("-s", "ubuntu", "-v", "resolute"), ("-s", "fedora", "-v", "44")):
+        for args in (("-s", "ubuntu", "-v", "resolute"), ("-s", "fedora", "-v", "44", "-j", "21")):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 validate_build_config(self.resolve(args))
+
+    def test_trixie_rejects_removed_openjdk_versions_for_both_sources(self):
+        for mirror in ("--cn-mirror", "--no-cn-mirror"):
+            with self.subTest(mirror=mirror), self.assertRaisesRegex(ValueError, "Debian trixie does not ship OpenJDK 17"):
+                validate_build_config(self.resolve(("-s", "debian", "-v", "trixie", "-j", "17", mirror)))
+
+    def test_trixie_keeps_supported_openjdk_and_temurin_versions(self):
+        for provider, versions in (("openjdk", ("21", "25")), ("temurin", ("17", "21", "25"))):
+            for jdk in versions:
+                with self.subTest(provider=provider, jdk=jdk):
+                    validate_build_config(self.resolve(("-s", "debian", "-v", "trixie", "--jdk-provider", provider, "-j", jdk)))
+
+    def test_bookworm_still_accepts_its_openjdk17_recipe(self):
+        validate_build_config(self.resolve(("-s", "debian", "-v", "bookworm", "-j", "17")))
+
+    def test_alpine_is_runtime_only(self):
+        from build_config import SYSTEMS
+        self.assertNotIn("alpine", SYSTEMS)
+        saved = {"BASE_SYSTEM": "alpine", "BASE_VERSION": "3.22", "IMAGE_TAG_TIME": "20261030182842"}
+        for desktop in ("xfce", "lxqt", "mate"):
+            for provider in ("openjdk", "temurin"):
+                config = self.resolve(("-d", desktop, "--jdk-provider", provider), saved)
+                with self.assertRaisesRegex(ValueError, "Unsupported Android image base system: alpine"):
+                    validate_build_config(config)
+        runtime = resolve_runtime_config(argument_parser().parse_args(["-S"]), saved, {})
+        self.assertEqual(runtime.user, "alpine")
+        self.assertIn(":alpine-3.22-xfce-openjdk21-", runtime.image_ref)
+
+    def test_fedora_temurin_requires_default_mirror(self):
+        for release in ("41", "42", "43", "44"):
+            for jdk in ("17", "21", "25"):
+                args = ("-s", "fedora", "-v", release, "--jdk-provider", "temurin", "-j", jdk)
+                validate_build_config(self.resolve((*args, "--no-cn-mirror")))
+                for env in ({"USE_CN_ENV": "true"}, {"TZ": "Asia/Shanghai"}):
+                    with self.assertRaisesRegex(ValueError, "--no-cn-mirror"):
+                        validate_build_config(self.resolve(args, env=env))
+
+    def test_android_matrix(self):
+        from build_config import matrix_recipes, SYSTEMS, DESKTOPS
+        from itertools import product
+        recipes = list(matrix_recipes())
+        self.assertEqual(len(recipes), 210)
+        accepted = set()
+        for system, (_, _, versions) in SYSTEMS.items():
+            for version, desktop, china, provider, jdk in product(
+                    versions, DESKTOPS, (False, True), ("openjdk", "temurin"), ("8", "11", "17", "21", "25")):
+                config = self.resolve(("-s", system, "-v", version, "-d", desktop, "--jdk-provider", provider,
+                                       "-j", jdk, "--cn-mirror" if china else "--no-cn-mirror", "-z", "UTC"))
+                try:
+                    validate_build_config(config)
+                except ValueError:
+                    continue
+                accepted.add((system, version, desktop, china, provider, jdk))
+        self.assertEqual(set(recipes), accepted)
+
+    def test_android_jdk_defaults_and_minimum(self):
+        for system, version, expected in (("debian", "bookworm", "17"), ("fedora", "44", "25"),
+                                          ("debian", "trixie", "21")):
+            args = ("-s", system, "-v", version)
+            self.assertEqual(self.resolve(args).jdk, expected)
+            self.assertEqual(self.resolve((*args, "--jdk-provider", "temurin")).jdk, "21")
+        for provider in ("openjdk", "temurin"):
+            for jdk in ("8", "11"):
+                with self.assertRaisesRegex(ValueError, "Android SDK.*17"):
+                    validate_build_config(self.resolve(("--jdk-provider", provider, "-j", jdk)))
 
     def test_publishing_requires_a_namespace(self):
         with self.assertRaisesRegex(ValueError, "Publishing requires"):

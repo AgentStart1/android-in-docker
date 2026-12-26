@@ -2,7 +2,7 @@
 
 ## 构建架构
 
-`scripts/build-image.py` 先构建固定版本桌面依赖，再通过 Docker 构建 `docker/Dockerfile`。选定的桌面镜像、用户名、Java 提供方和版本、镜像来源通过构建参数传入。发布使用 `docker buildx build --platform linux/amd64,linux/arm64 --push`。入口要求 Python 3.10+ 和 Bash；镜像构建不需要 Dev Container CLI 或宿主 Node.js。
+`scripts/build-image.py` 先构建固定版本桌面依赖，再通过 Docker 构建 `docker/Dockerfile`。选定的桌面镜像、用户名、Java 提供方和版本、镜像来源通过构建参数传入。父项目通过 `scripts/build-desktop.py` 向桌面构建传递同一个时间戳。临时副本保留 `docker/build/` 中的构建脚本，只排除根目录生成的 `build/`。发布使用 `docker buildx build --platform linux/amd64,linux/arm64 --push`。入口要求 Python 3.10+ 和 Bash；镜像构建不需要 Dev Container CLI 或宿主 Node.js。
 
 Dockerfile 以 root 依次调用 Java、Node.js（含 npm registry 配置）、Python、SSH、KVM 和 Appium 的 `features/*/install.sh`，通过 `_REMOTE_USER` 传递用户专用配置。Java、Node、Python 和 SDK 运行路径通过 `ENV` 声明；[Feature 元数据](features/README.md)由外部 Dev Container 使用。修改运行路径时，同时更新 Dockerfile 和对应 Feature 元数据。
 

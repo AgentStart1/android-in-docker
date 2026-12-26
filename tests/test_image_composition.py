@@ -57,6 +57,7 @@ class ImageCompositionTests(unittest.TestCase):
         cls.key = cls.temporary / "identity"
         run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", cls.key])
         (cls.temporary / "authorized_keys").write_text(cls.key.with_suffix(".pub").read_text())
+        (cls.temporary / "authorized_keys").chmod(0o600)
         cls.compose = ["docker", "compose", "-f", "docker/compose/docker-compose.yml", "-f", "docker/compose/docker-compose.kvm.yml",
                        "-f", "tests/compose/runtime-smoke.yml", "--project-name", cls.project]
         stack.callback(run, [*cls.compose, "down", "--volumes"], env=cls.env, check=False)

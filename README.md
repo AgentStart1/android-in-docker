@@ -34,6 +34,7 @@ python3 scripts/build-image.py -c
 ```sh
 mkdir -p data
 touch data/authorized_keys
+chmod 600 data/authorized_keys
 python3 scripts/build-image.py -b -S
 ```
 
@@ -56,7 +57,7 @@ Appium 已安装，但不会由 Supervisor 启动。需要时在容器内手动�
 # Or: appium --use-plugins=storage,inspector --allow-cors
 ```
 
-SSH 用户名取决于基础系统：Debian 为 `debian`，Ubuntu 为 `ubuntu`，Fedora 为 `user`，Alpine 为 `alpine`。
+SSH 用户名取决于基础系统：Debian 为 `debian`，Ubuntu 为 `ubuntu`，Fedora 为 `user`。
 
 不构建而直接启动已有镜像，或停止环境：
 
@@ -91,10 +92,21 @@ python3 scripts/build-image.py -b --jdk-provider temurin
 python3 scripts/build-image.py -b -s ubuntu -v noble
 python3 scripts/build-image.py -b -s fedora -v 43
 # Fedora 44 requires Temurin for JDK 21, or a system OpenJDK 25 selection:
-python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin
+python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin --no-cn-mirror
 ```
 
-默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Debian、Ubuntu、Fedora 和 Alpine 构建受固定版本桌面项目支持组合的约束。其当前 X11 构建拒绝 Arch 和高于 24.04 的 Ubuntu 版本，包括 `resolute`。Alpine 使用 musl，添加要求 glibc 的工具前先检查兼容性。
+默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Android 镜像仅支持 Debian、Ubuntu 和 Fedora。Alpine 已从 Android 镜像构建及验证矩阵中排除，不影响 `desktop-in-docker` 独立构建。
+
+Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17、21、25，默认 21。Fedora 41–44 的中国镜像缺少 Temurin 仓库，构建时请显式选择 `--no-cn-mirror` 或使用下表中的 OpenJDK。
+
+| 系统 | OpenJDK 可选版本 | 默认 OpenJDK |
+|---|---|---|
+| Debian bookworm | 17 | 17 |
+| Debian trixie、Fedora 42 / 43 | 21、25 | 21 |
+| Ubuntu jammy / noble、Fedora 41 | 17、21、25 | 21 |
+| Fedora 44 | 25 | 25 |
+
+显式指定或已保存的 JDK 优先于默认值。构建前会拒绝不支持的组合，不会自动切换发行版。已有镜像仍可按原引用启动和停止。
 
 ## Android SDK 与模拟器
 
@@ -108,9 +120,9 @@ python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin
 
 ### KVM 加速
 
-`kvm` Feature 保留原有用户组配置：复用或创建 GID 为 `992` 和 `993` 的组（`hostkvm1` 和 `hostkvm2`），并将容器用户加入其中。宿主 KVM 组 ID 不同时，需要匹配容器权限。
+Fedora 镜像在运行时加入 KVM 设备组，避免误加入其他系统组。CLI 自动读取本机设备 GID。直接使用 Compose 时，如果 Docker 宿主机的设备 GID 不是 993，请显式设置 `KVM_GID`。其他镜像保留原有的 992 和 993 组。
 
-`python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需设置 `KVM_GID` 或使用特权模式。模拟器加速设置由 Android profile 控制。
+`python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需使用特权模式。模拟器加速设置由 Android profile 控制。
 
 手动启动：
 
@@ -174,7 +186,7 @@ Android 镜像标签格式：
 | `-v, --version <version>` | 选择基础系统版本 |
 | `-d, --desktop <xfce\|lxqt\|mate>` | 选择桌面，默认 `xfce` |
 | `--jdk-provider <openjdk\|temurin>` | 选择 JDK 提供方，默认 `openjdk` |
-| `-j, --jdk-version <version>` | 选择 JDK 主版本，默认 `21` |
+| `-j, --jdk-version <version>` | 选择 `17`、`21` 或 `25`，默认值见上表 |
 | `-p, --password <password>` | 设置 VNC 密码 |
 | `-z, --timezone <timezone>` | 设置时区；未设置时从宿主检测 |
 | `--cn-mirror` | 启用中国镜像源和 `cn` 标签 |
