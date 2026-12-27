@@ -12,11 +12,11 @@ Debian/Ubuntu、Fedora 和 Arch 共用一套 NVM 实现安装 Node，在安装�
 
 Python 入口将 CLI、环境和字面量 `.env` 值解析为不可变 `BuildConfig`（`scripts/build_config.py`）。优先级为 CLI、进程环境、已保存值，不把 `.env` 当作 shell 代码执行。Dotenv 写入器使用双引号值，并转义反斜杠、引号和美元符号；Python 和真实 Compose 往返测试覆盖相同字面量。构建执行、桌面依赖暂存和 Compose 操作都使用该配置。构建成功后原子记录 `IMAGE_REF` 及其配置；启动在创建容器前验证 Compose 插值与该引用一致。`--config` 选择其他配置文件，`--project-name` 隔离 Compose 栈。
 
-构建配方解析、最终构建验证和运行目标选择是独立阶段。CLI 和交互式配方共享 `validate_build_config`，在提示结束后、保存或调用 Docker 前执行。拒绝的编辑不改变旧文件。纯运行命令通过 `RuntimeConfig` 使用记录的 `IMAGE_REF`、`CONTAINER_HOME` 和 `CONTAINER_USER`，不应用当前安装可用性规则。显式镜像选择参数从配方字段解析其他引用；没有 `IMAGE_REF` 的旧文件仍能解析其记录的标签。运行时覆盖时区或密码会保留记录的镜像。
+构建配方解析、最终构建验证和运行目标选择是独立阶段。CLI 和交互式配方共享 `validate_build_config`，在提示结束后、保存或调用 Docker 前执行。拒绝的编辑不改变旧文件。构建、发布和启停共用 `SYSTEMS` 校验系统及版本。单独启动或停止时，`RuntimeConfig` 使用记录的 `IMAGE_REF`、`CONTAINER_HOME` 和 `CONTAINER_USER`，无需重新检查 JDK 仓库。显式选择镜像或未记录 `IMAGE_REF` 时，脚本从配方字段解析镜像引用。运行时覆盖时区或密码会保留记录的镜像。
 
 各发行版 Java 适配器管理包名、包查询和选定 JDK 路径。通过 `JDK_HOME_FILE` 记录权威 home，共享入口只验证并启用。RPM 适配器使用 `--noghost` 查询，`record-home.sh` 排除全局 alternatives 链接。
 
-`features/_common/source-selection.sh` 是唯一维护的来源选择实现。仓库构建直接读取它；Feature 发布暂存时复制到每个可独立安装的 Feature 中。SSH 启动和 Supervisor 配置只位于 `features/ssh/`。
+`features/_common/source-selection.sh` 是唯一维护的来源选择实现。仓库构建直接读取它；发布时只将它复制到使用来源选择的 Java、Node.js 和 Python Feature 中。SSH 启动和 Supervisor 配置只位于 `features/ssh/`。
 
 ## 验证
 
@@ -87,10 +87,10 @@ ANDROID_TEST_DESKTOP_IMAGE=desktop-in-docker:<pinned-build-tag> python3 tests/te
 
 此服务集成测试只禁用 Android Supervisor 程序；SDK/AVD 下载和模拟器启动另由固定版本 Android 项目和启动顺序测试覆盖。测试移除自己的容器、卷、镜像标签、密钥和临时配置。正式 Compose 不包含此覆盖配置，也不运行全局镜像清理。
 
-要验证真实 Appium 会话，先启动带 KVM 的正式容器，等待测试模拟器完成开机并在容器内运行 `~/bin/start-appium.sh`。在仓库根目录指定宿主机映射的 Appium 端口和容器内的模拟器序列号。
+要验证真实 Appium 会话，先启动带 KVM 的正式容器，等待测试模拟器完成开机并在容器内运行 `~/bin/start-appium.sh`。在仓库根目录运行以下命令，将示例端口替换为启动脚本打印的宿主机端口，并核对容器内的模拟器序列号。
 
 ```sh
-APPIUM_PORT=<host-port> EMULATOR_SERIAL=emulator-5554 python3 tests/smoke_appium.py
+APPIUM_PORT=32770 EMULATOR_SERIAL=emulator-5554 python3 tests/smoke_appium.py
 ```
 
 此测试使用仓库中的 capabilities 示例创建 UiAutomator2 会话，在测试模拟器中打开系统设置、定位内容元素、按 Home 键并检查前台应用切换。会话结束后自动删除。只对可供测试的模拟器运行。

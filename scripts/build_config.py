@@ -11,7 +11,7 @@ import secrets
 import string
 
 ROOT = Path(__file__).resolve().parents[1]
-# The pinned desktop dependency's x11 image matrix.
+# Android-supported subset of the desktop dependency's X11 matrix.
 SYSTEMS = {
     "debian": ("trixie", "debian", ("bookworm", "trixie")),
     "ubuntu": ("noble", "ubuntu", ("jammy", "noble")),

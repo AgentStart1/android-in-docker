@@ -42,7 +42,7 @@ python3 scripts/prepare-feature-release.py --namespace example/android-in-docker
 
 Node 和 Python 安装脚本在本仓库维护。Node 下载 NVM 和 Node.js，Python 使用发行版包。同一套脚本服务于直接 Docker 构建和外部 Dev Container Features，没有内置官方 Dev Container 安装器副本。
 
-兼容性决策：
+### 安装与运行规则
 
 - Java 保留已有 OpenJDK/Temurin 包安装、JDK 版本选项、TUNA Temurin 仓库和 Arch 架构选择。选定 JDK home 来自请求的包，已有 `PATH` JDK 不会覆盖请求的提供方和版本。
 - Node 保留 NVM 0.40.3、当前 Node 版本、中国镜像源选择、npm、shell 初始化和原有 NVM 位置。NVM 目录归选定用户所有。已有 Corepack 时，其 shim 安装在 NVM Node 可执行文件旁。
@@ -52,7 +52,7 @@ Node 和 Python 安装脚本在本仓库维护。Node 下载 NVM 和 Node.js，P
 - Node.js 包含 npm 配置：中国预设安装 `nrm`，为 root 和远程用户配置腾讯 registry。明确的 `registry` 选项在 npm 包安装和配置时优先，跳过 `nrm`，不会临时将 npm 切换到其他 registry。
 - SSH 保留仅密钥认证和 Supervisor 服务管理，不引入官方 SSH Feature 的独立入口。
 - KVM Feature 2.x 使用 `with-kvm <命令> [参数...]`。当用户缺少设备读写权限时，需要免密 `sudo` 和 `setpriv`（util-linux）。仅为该命令及其子进程补充设备组，不修改用户组或设备权限。若设备属于 root 组且不可读写，请在宿主机配置专用设备组。未映射设备时直接执行命令。
-- 项目镜像保留固定版本 profile 脚本、SDK/AVD 路径和 Supervisor 管理的模拟器启动。Appium Feature 安装服务器、驱动和插件；Appium 手动启动，不由 Supervisor 启动。
+- Supervisor 启动模拟器。使用项目镜像时，手动运行 `~/bin/start-appium.sh` 启动 Appium 和两个插件。独立 Feature 只安装服务器、驱动和插件。
 
 更新安装器后，运行受影响发行版的配置测试和真实安装检查，见[开发验证](../DEVELOPMENT.md#验证)。
 

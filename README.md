@@ -1,6 +1,6 @@
 # Android in Docker
 
-容器化桌面与 Java 开发环境，提供 Appium 以实现 Android 自动化。每个镜像都包含 noVNC、VNC、JDK、Node.js、Python、Appium、SSH 和 Git。Debian/Ubuntu 和 Fedora 镜像还安装 VS Code。只提供一套镜像配置，无需区分标准模式与开发模式。
+容器化桌面与 Java 开发环境，提供 Appium 以实现 Android 自动化。每个镜像都包含 noVNC、VNC、JDK、Node.js、Python、Appium、SSH、Git 和 VS Code。
 
 Android SDK 安装、AVD 创建和模拟器启动由固定版本的 `android-profile` 子模块提供。不包含 Android Studio 安装和 Docker-in-Docker。
 
@@ -209,7 +209,7 @@ android-build --help
 
 ## Compose 与开发容器
 
-[`docker/compose/docker-compose.yml`](docker/compose/docker-compose.yml) 定义服务和端口、SSH 授权密钥、日志、SDK/AVD 存储、shell 历史和开发缓存。镜像标签不再包含 `-dev` 后缀，也不再接受 `-D` / `--dev`。
+[`docker/compose/docker-compose.yml`](docker/compose/docker-compose.yml) 定义服务和端口、SSH 授权密钥、日志、SDK/AVD 存储、shell 历史和开发缓存。
 
 ## Dev Container Features
 
@@ -223,12 +223,12 @@ Android SDK、AVD 和模拟器的 Supervisor 日志挂载在 `./logs`。手动�
 tail -f ./logs/android_stdout.log ./logs/android_stderr.log
 docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml ps
 docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android bash
-docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android supervisorctl status
+docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android sh -c 'supervisorctl -c "$HOME/supervisor/supervisord.conf" status'
 ```
 
 这些命令使用默认配置文件和项目名。通过 `--project-name` 启动时，对诊断命令传入相同的项目名。使用基础 Compose 文件手动启动时，省略 KVM 覆盖文件。
 
-使用非默认镜像标签、命名空间或主目录时，保留构建脚本保存的 `IMAGE_REF` 和 `CONTAINER_HOME`。Compose 不再使用 `IMAGE_TAG`。
+使用非默认镜像标签、命名空间或主目录时，保留构建脚本保存的 `IMAGE_REF` 和 `CONTAINER_HOME`。
 
 自动检测端口并打开本地 VNC 客户端：
 
@@ -252,6 +252,7 @@ docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/co
 | `external/desktop-in-docker/` | 固定版本的上游桌面源码子模块 |
 | `external/android-profile/` | 固定版本的 SDK 安装、AVD 创建、启动脚本和 profile |
 | `tests/test_build_orchestration.py` | 使用模拟 Docker 的构建编排测试 |
+| `tests/smoke_appium.py` | 在运行中的模拟器上验证 UiAutomator2 会话和界面操作 |
 | `tests/smoke_features.py` | 真实工具、虚拟环境和 KVM 安装器测试 |
 | `tests/test_android_startup.py` | SDK/AVD/模拟器启动顺序与失败处理 |
 
