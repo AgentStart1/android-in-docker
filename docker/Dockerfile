@@ -27,7 +27,7 @@ RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" PROVIDER="$JDK_PROVIDER" VERS
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/nodejs/install.sh
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/python/install.sh
 RUN _REMOTE_USER="$USERNAME" bash /tmp/features/ssh/install.sh
-RUN bash /tmp/features/kvm/install.sh
+RUN _REMOTE_USER="$USERNAME" bash /tmp/features/kvm/install.sh
 RUN _REMOTE_USER="$USERNAME" VERSION="$APPIUM_VERSION" bash /tmp/features/appium/install.sh
 RUN rm -rf /tmp/features
 
@@ -40,5 +40,6 @@ RUN chmod +x /home/${USERNAME}/bin/*.sh
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
+RUN mkdir -p Android/Sdk .android/avd .vscode/data .vscode/extensions
 EXPOSE 22 5555 4723
 CMD ["with-kvm", "./bin/entrypoint.sh"]

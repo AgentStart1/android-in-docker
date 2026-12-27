@@ -18,7 +18,7 @@ services:
     volumes:
     - ../../logs:${CONTAINER_HOME:-/home/debian}/log/supervisor
     - ../../data/authorized_keys:${CONTAINER_HOME:-/home/debian}/.ssh/authorized_keys
-    - bash_history:${CONTAINER_HOME:-/home/debian}/.desktop-in-docker/.bash_history
+    - bash_history:${CONTAINER_HOME:-/home/debian}/.desktop-in-docker
     - firefox_cache:${CONTAINER_HOME:-/home/debian}/.cache/mozilla/firefox
     - firefox_config:${CONTAINER_HOME:-/home/debian}/.mozilla/firefox
     - vscode_data:${CONTAINER_HOME:-/home/debian}/.vscode

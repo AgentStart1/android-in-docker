@@ -82,6 +82,7 @@ with ZipFile('/tmp/local_probe-1.0-py3-none-any.whl', 'w') as wheel:
 
     def test_without_kvm_device_groups_are_unchanged(self):
         with running_container(self.image, user="debian") as container:
+            self.assertIn("kvm", container.output("id", "-Gn").split())
             self.assertEqual(container.output("with-kvm", "id", "-G"), container.output("id", "-G"))
 
 

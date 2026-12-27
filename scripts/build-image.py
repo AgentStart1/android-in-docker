@@ -82,6 +82,7 @@ def start_stack(config, args, env):
     actual = run([*command, "config", "--images"], env=env, capture=True).stdout.splitlines()
     if actual != [config.image_ref]:
         raise ValueError(f"Compose image differs from resolved image: {actual!r}")
+    (ROOT / "logs").mkdir(exist_ok=True)
     run([*command, "up", "-d", "--no-build"], env=env)
     for port, label in ((6080, "Web VNC"), (5901, "VNC direct"), (4723, "Appium"), (22, "SSH"), (5555, "ADB")):
         address = run([*command, "port", "android", str(port)], env=env, capture=True).stdout.strip().splitlines()[0]

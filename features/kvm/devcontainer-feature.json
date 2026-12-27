@@ -2,6 +2,6 @@
   "id": "kvm",
   "version": "2.0.0",
   "name": "Kvm",
-  "description": "Initialize the remote user’s KVM login group before starting container services.",
+  "description": "Add the remote user to kvm and configure the private Docker KVM device at startup.",
   "options": {}
 }

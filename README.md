@@ -32,7 +32,7 @@ python3 scripts/build-image.py -c
 构建并启动环境：
 
 ```sh
-mkdir -p data
+mkdir -p data logs
 touch data/authorized_keys
 chmod 600 data/authorized_keys
 python3 scripts/build-image.py -b -S
@@ -119,7 +119,7 @@ Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17�
 
 ### KVM 加速
 
-容器启动时，`with-kvm` 在 Supervisor 前读取 `/dev/kvm` 的实际 GID。它复用匹配的 KVM 组，或在容器内迁移占用该编号的系统组，再为当前用户加入设备组并刷新附加组。桌面、模拟器和新建 SSH 会话可直接访问 KVM，无需手动切换组。可在容器内运行 `emulator -accel-check` 检查加速。迁移限制见 [KVM 安装与运行规则](features/README.md#安装与运行规则)。
+构建镜像时，安装器将用户加入容器内的 `kvm` 组。启动时若用户缺少访问权限，`with-kvm` 会检查 Docker 映射的设备节点，并将私有节点的属组设为 `kvm`。无需迁移系统组或重新登录。请使用 `--device`，不要绑定挂载宿主机的 `/dev` 或 `/dev/kvm`。可在容器内运行 `emulator -accel-check` 检查加速。详见 [KVM 安装与运行规则](features/README.md#安装与运行规则)。
 
 `python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需使用特权模式。模拟器加速设置由 Android profile 控制。
 

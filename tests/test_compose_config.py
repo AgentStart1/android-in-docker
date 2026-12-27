@@ -30,6 +30,7 @@ class ComposeConfigTests(unittest.TestCase):
                     self.assertEqual(service["devices"][0]["target"], "/dev/kvm")
                     self.assertEqual(service["image"], config.image_ref)
                     targets = [volume["target"] for volume in service["volumes"]]
+                    self.assertIn(f"{config.home}/.desktop-in-docker", targets)
                     self.assertIn(f"{config.home}/Android/Sdk", targets)
                     self.assertIn(f"{config.home}/.ssh/authorized_keys", targets)
 

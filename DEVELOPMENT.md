@@ -83,7 +83,7 @@ Feature 打包和 GHCR 发布与镜像构建相互独立。发布 workflow 安�
 ANDROID_TEST_DESKTOP_IMAGE=desktop-in-docker:<pinned-build-tag> python3 tests/test_image_composition.py
 ```
 
-测试调用真实 Python 构建入口并传入 `--desktop-image`，构建正式 `docker/Dockerfile`，渲染本地及带命名空间镜像引用的实际 Compose 配置，核对运行环境值与 Feature 元数据。它启动隔离 Compose 项目，验证已安装工具、noVNC 页面、SSH 密钥认证、非 root 用户直接调用 KVM API、系统组迁移与挂载隔离 以及 Appium 版本、Inspector 页面和 Storage 列表接口。需要 Docker Compose 2.24+、KVM 映射、SSH 客户端、互联网和已初始化子模块。
+测试调用真实 Python 构建入口并传入 `--desktop-image`，构建正式 `docker/Dockerfile`，渲染本地及带命名空间镜像引用的实际 Compose 配置，核对运行环境值与 Feature 元数据。它启动隔离 Compose 项目，验证已安装工具、noVNC 页面、SSH 密钥认证、非 root 用户直接调用 KVM API、Docker 附加组保留、设备挂载检查以及 Appium 版本、Inspector 页面和 Storage 列表接口。需要 Docker Compose 2.24+、KVM 映射、SSH 客户端、互联网和已初始化子模块。
 
 此服务集成测试只禁用 Android Supervisor 程序；SDK/AVD 下载和模拟器启动另由固定版本 Android 项目和启动顺序测试覆盖。测试移除自己的容器、卷、镜像标签、密钥和临时配置。正式 Compose 不包含此覆盖配置，也不运行全局镜像清理。
 
