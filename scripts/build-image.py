@@ -80,9 +80,18 @@ def start_stack(config, args, env):
     command = compose_command(args.project_name)
     # Validate the real Compose interpolation before changing any running containers.
     actual = run([*command, "config", "--images"], env=env, capture=True).stdout.splitlines()
-    if actual != [config.image_ref]:
+    if set(actual) != {config.image_ref}:
         raise ValueError(f"Compose image differs from resolved image: {actual!r}")
-    (ROOT / "logs").mkdir(exist_ok=True)
+    logs = ROOT / "logs"
+    logs.mkdir(exist_ok=True)
+    if not os.access(logs, os.W_OK | os.X_OK):
+        raise ValueError(f"Log directory is not writable: {logs}")
+    keys = ROOT / "data" / "authorized_keys"
+    keys.parent.mkdir(exist_ok=True)
+    if not keys.exists():
+        keys.touch(mode=0o600, exist_ok=False)
+    if not keys.is_file() or not os.access(keys, os.R_OK):
+        raise ValueError(f"Expected a readable SSH authorized_keys file: {keys}")
     run([*command, "up", "-d", "--no-build"], env=env)
     for port, label in ((6080, "Web VNC"), (5901, "VNC direct"), (4723, "Appium"), (22, "SSH"), (5555, "ADB")):
         address = run([*command, "port", "android", str(port)], env=env, capture=True).stdout.strip().splitlines()[0]

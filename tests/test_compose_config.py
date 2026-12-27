@@ -25,7 +25,17 @@ class ComposeConfigTests(unittest.TestCase):
                     config = resolve_config(argument_parser().parse_args(["-s", system, "--namespace", namespace]), {}, {})
                     write_env(self.path, config.persisted())
                     env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(self.path)}
-                    service = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]["android"]
+                    services = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]
+                    service = services["android"]
+                    init = services["volume-init"]
+                    self.assertEqual(init["image"], config.image_ref)
+                    self.assertEqual(service["depends_on"]["volume-init"]["condition"], "service_completed_successfully")
+                    self.assertTrue(all(v["type"] == "volume" for v in init["volumes"]))
+                    self.assertEqual({v["source"] for v in init["volumes"]},
+                                     {v["source"] for v in service["volumes"] if v["type"] == "volume"})
+                    binds = [v for v in service["volumes"] if v["type"] == "bind"]
+                    self.assertTrue(all(not v.get("bind", {}).get("create_host_path") for v in binds))
+                    self.assertTrue(next(v for v in binds if v["target"].endswith("/authorized_keys"))["read_only"])
                     self.assertNotIn("group_add", service)
                     self.assertEqual(service["devices"][0]["target"], "/dev/kvm")
                     self.assertEqual(service["image"], config.image_ref)
