@@ -1,6 +1,6 @@
 {
   "id": "nodejs",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "name": "Nodejs",
   "description": "Install Node.js and npm with automatic source selection and optional npm registry configuration.",
   "options": {

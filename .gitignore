@@ -5,3 +5,4 @@ data
 download
 build
 __pycache__/
+/.tmp/passwd
