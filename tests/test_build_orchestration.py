@@ -41,7 +41,7 @@ class BuildOrchestrationTests(unittest.TestCase):
         spec.loader.exec_module(entry)
         staged_root = Path(self.temp.name) / "staging-source"
         source = staged_root / "external/desktop-in-docker"
-        for relative in ("scripts/build-image.sh", "docker/build/helper.sh", "build/generated.txt", ".env"):
+        for relative in ("scripts/build_image.py", "docker/build/helper.sh", "build/generated.txt", ".env"):
             path = source / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("fixture")
@@ -55,30 +55,22 @@ class BuildOrchestrationTests(unittest.TestCase):
         with patch.object(entry, "ROOT", staged_root), patch.object(entry, "run", side_effect=inspect_stage):
             entry.build_desktop(config, False)
 
-    def test_bookworm_qt_fix_is_scoped_to_temporary_lxqt_recipe(self):
-        from build_config import argument_parser, resolve_config
+    def test_debian_lxqt_stages_the_upstream_recipe_unchanged(self):
+        spec = importlib.util.spec_from_file_location("android_build_entry", ROOT / "scripts/build-image.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        recipe = Path("docker/dockerfiles/x11/lxqt/debian.Dockerfile")
+        original = (ROOT / "external/desktop-in-docker" / recipe).read_bytes()
 
-        spec = importlib.util.spec_from_file_location("android_build", ROOT / "scripts/build-image.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.ROOT = Path(self.temp.name)
-        child = module.ROOT / "external/desktop-in-docker"
-        (child / "scripts").mkdir(parents=True)
-        (child / "scripts/build-image.sh").touch()
-        relative = Path("docker/dockerfiles/x11/lxqt/debian.Dockerfile")
-        recipe = child / relative
-        recipe.parent.mkdir(parents=True)
-        recipe.write_text("RUN apt-get install qt6-svg-plugins")
-        for version, desktop, package in (("bookworm", "lxqt", "libqt5svg5"),
-                                          ("trixie", "lxqt", "qt6-svg-plugins"),
-                                          ("bookworm", "xfce", "qt6-svg-plugins")):
-            args = argument_parser().parse_args(["-s", "debian", "-v", version, "-d", desktop])
-            with patch.object(module, "run") as build:
-                staged = []
-                build.side_effect = lambda args, cwd: staged.append((cwd / relative).read_text())
-                module.build_desktop(resolve_config(args, {}, {}), False)
-                self.assertEqual(staged, ["RUN apt-get install " + package])
-                self.assertEqual(recipe.read_text(), "RUN apt-get install qt6-svg-plugins")
+        def inspect_stage(args, *, cwd):
+            self.assertEqual((cwd / recipe).read_bytes(), original)
+
+        for version in ("bookworm", "trixie"):
+            with self.subTest(version=version):
+                args = entry.argument_parser().parse_args(["-s", "debian", "-v", version, "-d", "lxqt"])
+                with patch.object(entry, "run", side_effect=inspect_stage) as build:
+                    entry.build_desktop(entry.resolve_config(args, {}, {}), False)
+                    build.assert_called_once()
 
     def test_build_matrix_forwards_selected_options(self):
         users = {"debian": "debian", "ubuntu": "ubuntu", "fedora": "user"}

@@ -18,7 +18,7 @@ def run(args, *, cwd=ROOT, env=None, capture=False):
 
 def build_desktop(config, publish):
     source = ROOT / "external/desktop-in-docker"
-    if not (source / "scripts/build-image.sh").is_file():
+    if not (source / "scripts/build_image.py").is_file():
         raise ValueError("Initialize the desktop submodule: git submodule update --init --recursive")
     # The child owns its recipe; temporary configuration cannot dirty its checkout.
     with tempfile.TemporaryDirectory(prefix="android-desktop-build-") as temporary:
@@ -31,14 +31,6 @@ def build_desktop(config, publish):
         shutil.copytree(source, context, symlinks=True, ignore=ignore_artifacts)
         # Stage literal configuration without reading the dependency checkout's .env.
         values = {"DOCKER_USERNAME": config.namespace, "TZ": config.timezone}
-        # Bookworm LXQt uses Qt 5. Adapt only the temporary Android build context.
-        if (config.system, config.version, config.desktop) == ("debian", "bookworm", "lxqt"):
-            recipe = context / "docker/dockerfiles/x11/lxqt/debian.Dockerfile"
-            if recipe.is_symlink() or context.resolve() not in recipe.resolve().parents:
-                raise ValueError("Expected a regular LXQt Dockerfile")
-            content = recipe.read_text(encoding="utf-8")
-            if " qt6-svg-plugins" in content:
-                recipe.write_text(content.replace(" qt6-svg-plugins", " libqt5svg5"), encoding="utf-8")
         child_env = context / ".env"
         child_env.write_text("".join(f"{key}={json.dumps(value)}\n" for key, value in values.items()), encoding="utf-8")
         child_env.chmod(0o600)
