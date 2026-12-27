@@ -50,11 +50,10 @@ Docker 自动分配宿主端口，脚本启动后打印连接地址。可用服�
 | 模拟器 ADB | 5555 | 可用性取决于模拟器 profile 和网络绑定 |
 | SSH | 22 | `ssh -p <port> debian@localhost` |
 
-Appium 已安装，但不会由 Supervisor 启动。需要时在容器内手动启动：
+Appium 4 由用户手动启动。以下命令同时加载 Storage 和 Inspector，并启用跨域访问。请仅在可信网络开放映射端口。
 
 ```sh
 ~/bin/start-appium.sh
-# Or: appium --use-plugins=storage,inspector --allow-cors
 ```
 
 SSH 用户名取决于基础系统：Debian 为 `debian`，Ubuntu 为 `ubuntu`，Fedora 为 `user`。

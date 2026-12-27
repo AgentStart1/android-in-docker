@@ -83,9 +83,17 @@ Feature 打包和 GHCR 发布与镜像构建相互独立。发布 workflow 安�
 ANDROID_TEST_DESKTOP_IMAGE=desktop-in-docker:<pinned-build-tag> python3 tests/test_image_composition.py
 ```
 
-测试调用真实 Python 构建入口并传入 `--desktop-image`，构建正式 `docker/Dockerfile`，渲染本地及带命名空间镜像引用的实际 Compose 配置，核对运行环境值与 Feature 元数据。它启动隔离 Compose 项目，验证已安装工具、noVNC 页面、SSH 密钥认证、非 root 用户通过 `with-kvm` 调用 KVM API 和 Appium 就绪。需要 Docker Compose 2.24+、KVM 映射、SSH 客户端、互联网和已初始化子模块。
+测试调用真实 Python 构建入口并传入 `--desktop-image`，构建正式 `docker/Dockerfile`，渲染本地及带命名空间镜像引用的实际 Compose 配置，核对运行环境值与 Feature 元数据。它启动隔离 Compose 项目，验证已安装工具、noVNC 页面、SSH 密钥认证、非 root 用户通过 `with-kvm` 调用 KVM API 以及 Appium 版本、Inspector 页面和 Storage 列表接口。需要 Docker Compose 2.24+、KVM 映射、SSH 客户端、互联网和已初始化子模块。
 
 此服务集成测试只禁用 Android Supervisor 程序；SDK/AVD 下载和模拟器启动另由固定版本 Android 项目和启动顺序测试覆盖。测试移除自己的容器、卷、镜像标签、密钥和临时配置。正式 Compose 不包含此覆盖配置，也不运行全局镜像清理。
+
+要验证真实 Appium 会话，先启动带 KVM 的正式容器，等待测试模拟器完成开机并在容器内运行 `~/bin/start-appium.sh`。在仓库根目录指定宿主机映射的 Appium 端口和容器内的模拟器序列号。
+
+```sh
+APPIUM_PORT=<host-port> EMULATOR_SERIAL=emulator-5554 python3 tests/smoke_appium.py
+```
+
+此测试使用仓库中的 capabilities 示例创建 UiAutomator2 会话，在测试模拟器中打开系统设置、定位内容元素、按 Home 键并检查前台应用切换。会话结束后自动删除。只对可供测试的模拟器运行。
 
 共享运行路径也在 Feature 元数据中向外部使用者声明。正式集成检查两者一致，不把独立工具冒烟夹具视为完整镜像覆盖。发行版冒烟测试仍适用于安装器回归，但不能替代此集成检查。
 

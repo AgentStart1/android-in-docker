@@ -63,7 +63,7 @@ class ImageCompositionTests(unittest.TestCase):
         stack.callback(run, [*cls.compose, "down", "--volumes"], env=cls.env, check=False)
         run([*cls.compose, "up", "-d", "--no-build", "--pull", "never"], env=cls.env)
         cls.container = run([*cls.compose, "ps", "-q", "android"], env=cls.env).stdout.strip()
-        run(["docker", "exec", "-d", cls.container, "bash", "-lc", "exec appium --address 0.0.0.0 --port 4723" ])
+        run(["docker", "exec", "-d", cls.container, f"{cls.config.home}/bin/start-appium.sh"])
 
     @classmethod
     def port(cls, number):
@@ -141,9 +141,14 @@ class ImageCompositionTests(unittest.TestCase):
         page = wait_http(f"http://127.0.0.1:{self.port(6080)}/vnc.html")
         self.assertIn(b"noVNC", page)
 
-    def test_appium_status_is_ready(self):
-        status = json.loads(wait_http(f"http://127.0.0.1:{self.port(4723)}/status"))
-        self.assertTrue(status["value"]["ready"])
+    def test_appium_server_and_plugins_are_ready(self):
+        base = f"http://127.0.0.1:{self.port(4723)}"
+        status = json.loads(wait_http(base + "/status"))["value"]
+        self.assertTrue(status["ready"])
+        metadata = json.loads((ROOT / "features/appium/devcontainer-feature.json").read_text())
+        self.assertEqual(status["build"]["version"], metadata["options"]["version"]["default"])
+        self.assertIn(b"<html", wait_http(base + "/inspector").lower())
+        self.assertIsInstance(json.loads(wait_http(base + "/appium/storage/list"))["value"], list)
 
     def test_ssh_authenticates_with_authorized_key(self):
         command = ["ssh", "-i", self.key, "-p", self.port(22), "-o", "BatchMode=yes", "-o", "ConnectTimeout=3",

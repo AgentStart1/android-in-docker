@@ -8,12 +8,12 @@
 | `nodejs` | `source`、`timezone`、`registry` | 通过项目维护的 NVM 脚本安装 Node.js 和 npm，支持中国 Node 镜像 |
 | `python` | `source`、`timezone`、`indexUrl` | 通过发行版包安装 Python 3、pip、virtualenv 和 pipx |
 | `ssh` | — | OpenSSH、密钥认证、启动脚本和 Supervisor 服务 |
-| `appium` | `version` | Appium server、UiAutomator2 驱动、storage/inspector 插件 |
+| `appium` | `version` | Appium 4.1.0、UiAutomator2 10.12.4、Storage 3.0.3、Inspector 2026.12.1 |
 | `kvm` | — | 安装 `with-kvm`，按映射设备的实际 GID 启动命令 |
 
 Features 使用 Dev Container 根据 `remoteUser` 提供的 `_REMOTE_USER` 和 `_REMOTE_USER_HOME` 完成用户专用配置，要求用户已经存在。SSH 服务集成面向 desktop-in-docker 镜像，后者提供 Supervisor 和该用户的免密 sudo。KVM 设备映射属于使用方项目的运行配置。应在 Appium 前选择 Java 和 Node.js Features；本地 Features 使用 `overrideFeatureInstallOrder`。
 
-本仓库 Dockerfile 直接调用相同 `install.sh`，从 `USERNAME` 构建参数提供 `_REMOTE_USER`。它明确声明运行环境变量，不解析 Feature 元数据或 registry 引用。元数据仍供其他 Dev Container 项目使用。Appium 安装器以 root 安装服务器，为选定用户安装驱动和插件。Android 脚本及 profile 直接来自固定版本 `android-profile` 子模块；SDK 和 AVD 在容器启动时准备并写入持久卷。
+本仓库 Dockerfile 直接调用相同 `install.sh`，从 `USERNAME` 构建参数提供 `_REMOTE_USER`。它明确声明运行环境变量，不解析 Feature 元数据或 registry 引用。元数据仍供其他 Dev Container 项目使用。Appium 安装器以 root 安装服务器，为选定用户安装驱动和插件。覆盖服务器版本时须指定完整的 4.x.y 版本号。外部项目需满足所有组件的 Node.js 版本要求（`^22.23.4 || ^24.22.1 || >=26.12.1`）并使用 npm 10 或更高版本。Android 脚本及 profile 直接来自固定版本 `android-profile` 子模块；SDK 和 AVD 在容器启动时准备并写入持久卷。
 
 在其他本地 Dev Container 中，将独立 Features（含共享辅助程序）暂存到新目录，再在 `devcontainer.json` 引用所选 Features：
 

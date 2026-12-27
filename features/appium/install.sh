@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+appium_version="${VERSION:-4.1.0}"
+if [[ ! "$appium_version" =~ ^4\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Expected an exact Appium 4 version (4.x.y), got $appium_version" >&2
+    exit 1
+fi
 REMOTE_USER="${_REMOTE_USER:?Dev Container remote user is required}"
 REMOTE_HOME="${_REMOTE_USER_HOME:-$(getent passwd "$REMOTE_USER" | cut -d: -f6)}"
 [ -n "$REMOTE_HOME" ] || { echo 'Remote user home is missing' >&2; exit 1; }
@@ -22,7 +27,7 @@ fi
 # Expose Node and Appium to services and sudo without requiring shell initialization.
 node_binary=$(command -v node)
 [ "$node_binary" = /usr/local/bin/node ] || ln -sfn "$node_binary" /usr/local/bin/node
-npm install -g "appium@${VERSION:-3.9.1}"
+npm install -g "appium@$appium_version"
 appium_binary="$(npm prefix -g)/bin/appium"
 [ -x "$appium_binary" ] || { echo 'Appium executable not found' >&2; exit 1; }
 [ "$appium_binary" = /usr/local/bin/appium ] || ln -sfn "$appium_binary" /usr/local/bin/appium
@@ -41,7 +46,6 @@ run_appium() {
         sudo -u "$REMOTE_USER" -H -- env "${environment[@]}" "$appium_binary" "$@"
     fi
 }
-# UiAutomator2 9 requires Appium 4; keep the driver compatible with Appium 3.
-run_appium driver install uiautomator2@8.7.3
-run_appium plugin install storage@2.0.2
-run_appium plugin install inspector@2026.9.2
+run_appium driver install uiautomator2@10.12.4
+run_appium plugin install storage@3.0.3
+run_appium plugin install inspector@2026.12.1
