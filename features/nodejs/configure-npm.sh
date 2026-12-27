@@ -9,7 +9,6 @@ if [ "$USERNAME" != root ] && [ "$SYSTEM_ID" = fedora ]; then
 elif [ "$USERNAME" != root ] && ! command -v sudo >/dev/null; then
     case "$SYSTEM_ID" in
         debian|ubuntu) apt-get update && apt-get install -y --no-install-recommends sudo && rm -rf /var/lib/apt/lists/* ;;
-        alpine) apk add --no-cache sudo ;;
         arch) pacman -Sy --noconfirm --needed sudo && pacman -Scc --noconfirm ;;
         *) echo "Unsupported distribution: $SYSTEM_ID" >&2; exit 1 ;;
     esac

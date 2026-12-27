@@ -1,11 +1,11 @@
 # 本地 Dev Container Features
 
-每个目录包含 `devcontainer-feature.json` 和可执行的 `install.sh`。安装器检测 Debian/Ubuntu、Fedora、Arch 或 Alpine，并安装各自前提依赖。Android 模拟器执行要求 glibc；Alpine 能安装工具，但不能运行 Linux 模拟器。
+每个目录包含 `devcontainer-feature.json` 和可执行的 `install.sh`。安装器检测 Debian/Ubuntu、Fedora 或 Arch，并安装各自前提依赖。Android 模拟器执行要求 glibc。
 
 | Feature | 选项 | 行为 |
 | --- | --- | --- |
 | `java` | `provider`、`version`、`source`、`timezone` | OpenJDK 或 Temurin，默认 OpenJDK 21 |
-| `nodejs` | `source`、`timezone`、`registry` | 通过 NVM 安装 Node.js 和 npm；Debian/Ubuntu/Fedora/Arch 使用项目维护的 NVM 安装，支持中国 Node 镜像；Alpine 使用发行版包 |
+| `nodejs` | `source`、`timezone`、`registry` | 通过项目维护的 NVM 脚本安装 Node.js 和 npm，支持中国 Node 镜像 |
 | `python` | `source`、`timezone`、`indexUrl` | 通过发行版包安装 Python 3、pip、virtualenv 和 pipx |
 | `ssh` | — | OpenSSH、密钥认证、启动脚本和 Supervisor 服务 |
 | `appium` | `version` | Appium server、UiAutomator2 驱动、storage/inspector 插件 |

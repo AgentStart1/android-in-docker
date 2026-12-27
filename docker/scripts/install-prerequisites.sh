@@ -14,9 +14,6 @@ case "$SYSTEM_ID" in
         dnf clean all
         bash "$SCRIPT_DIR/vscode/fedora.sh"
         ;;
-    alpine)
-        apk add --no-cache git bash ca-certificates wget unzip sudo
-        ;;
     arch)
         pacman -Sy --noconfirm --needed git bash ca-certificates wget unzip sudo
         pacman -Scc --noconfirm

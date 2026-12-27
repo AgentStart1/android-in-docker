@@ -88,18 +88,18 @@ class BuildConfigTests(unittest.TestCase):
     def test_bookworm_still_accepts_its_openjdk17_recipe(self):
         validate_build_config(self.resolve(("-s", "debian", "-v", "bookworm", "-j", "17")))
 
-    def test_alpine_is_runtime_only(self):
+    def test_unsupported_system_and_release_are_rejected_even_with_saved_image(self):
         from build_config import SYSTEMS
-        self.assertNotIn("alpine", SYSTEMS)
-        saved = {"BASE_SYSTEM": "alpine", "BASE_VERSION": "3.22", "IMAGE_TAG_TIME": "20261030182842"}
-        for desktop in ("xfce", "lxqt", "mate"):
-            for provider in ("openjdk", "temurin"):
-                config = self.resolve(("-d", desktop, "--jdk-provider", provider), saved)
-                with self.assertRaisesRegex(ValueError, "Unsupported Android image base system: alpine"):
-                    validate_build_config(config)
-        runtime = resolve_runtime_config(argument_parser().parse_args(["-S"]), saved, {})
-        self.assertEqual(runtime.user, "alpine")
-        self.assertIn(":alpine-3.22-xfce-openjdk21-", runtime.image_ref)
+        self.assertEqual(set(SYSTEMS), {"debian", "ubuntu", "fedora"})
+        for invalid in ({"BASE_SYSTEM": "unsupported"}, {"BASE_SYSTEM": "debian", "BASE_VERSION": "unknown"}):
+            for reference in ({}, {"IMAGE_REF": "example/android:existing"}):
+                saved = {**invalid, **reference}
+                with self.subTest(saved=saved), self.assertRaisesRegex(ValueError, "Unsupported base"):
+                    self.resolve(saved=saved)
+                for operation in ("-S", "-T"):
+                    args = argument_parser().parse_args([operation])
+                    with self.subTest(saved=saved, operation=operation), self.assertRaisesRegex(ValueError, "Unsupported base"):
+                        resolve_runtime_config(args, saved, {})
 
     def test_fedora_temurin_requires_default_mirror(self):
         for release in ("41", "42", "43", "44"):

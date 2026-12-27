@@ -8,7 +8,7 @@ Dockerfile 以 root 依次调用 Java、Node.js（含 npm registry 配置）、P
 
 Dockerfile 从固定版本的 `external/android-profile` 子模块复制 SDK/AVD 脚本和 profile，并复制项目的启动脚本与 Supervisor 配置。
 
-Debian/Ubuntu、Fedora 和 Arch 共用一套 NVM 实现安装 Node，在安装前应用来源选择。Alpine 使用发行版 Node.js 包。所有支持系统上的 Python 都使用发行版包，并在 `/usr/local/python/current/bin` 暴露稳定的 Python/pip 别名。选定用户拥有 `/usr/local/py-utils`，可以不使用 root 安装 pipx 应用。没有内置 `devcontainers/features` 安装器副本。
+Debian/Ubuntu、Fedora 和 Arch 共用一套 NVM 实现安装 Node，在安装前应用来源选择。所有支持系统上的 Python 都使用发行版包，并在 `/usr/local/python/current/bin` 暴露稳定的 Python/pip 别名。选定用户拥有 `/usr/local/py-utils`，可以不使用 root 安装 pipx 应用。没有内置 `devcontainers/features` 安装器副本。
 
 Python 入口将 CLI、环境和字面量 `.env` 值解析为不可变 `BuildConfig`（`scripts/build_config.py`）。优先级为 CLI、进程环境、已保存值，不把 `.env` 当作 shell 代码执行。Dotenv 写入器使用双引号值，并转义反斜杠、引号和美元符号；Python 和真实 Compose 往返测试覆盖相同字面量。构建执行、桌面依赖暂存和 Compose 操作都使用该配置。构建成功后原子记录 `IMAGE_REF` 及其配置；启动在创建容器前验证 Compose 插值与该引用一致。`--config` 选择其他配置文件，`--project-name` 隔离 Compose 栈。
 

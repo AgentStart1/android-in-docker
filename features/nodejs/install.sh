@@ -8,20 +8,16 @@ resolve_feature_source NODEJS_SOURCE
 SYSTEM_ID=$( . /etc/os-release; printf '%s' "$ID")
 case "$SYSTEM_ID" in
     debian|ubuntu) SYSTEM=debian ;;
-    alpine|arch|fedora) SYSTEM="$SYSTEM_ID" ;;
+    arch|fedora) SYSTEM="$SYSTEM_ID" ;;
     *) echo "Unsupported distribution: $SYSTEM_ID" >&2; exit 1 ;;
 esac
 if [ -n "${REGISTRY:-}" ]; then
     export NPM_CONFIG_REGISTRY="$REGISTRY"
 fi
-if [ "$SYSTEM" = alpine ]; then
-    bash "$FEATURE_DIR/default-alpine.sh"
-else
-    if [ "$FEATURE_SELECTED_SOURCE" = china ]; then
-        export NVM_NODEJS_ORG_MIRROR=https://npmmirror.com/mirrors/node
-    fi
-    bash "$FEATURE_DIR/install-nvm.sh" "$SYSTEM"
+if [ "$FEATURE_SELECTED_SOURCE" = china ]; then
+    export NVM_NODEJS_ORG_MIRROR=https://npmmirror.com/mirrors/node
 fi
+bash "$FEATURE_DIR/install-nvm.sh" "$SYSTEM"
 for name in node npm npx; do
     binary="/usr/local/nvm/current/bin/$name"
     [ -e "$binary" ] || continue

@@ -18,8 +18,6 @@ SYSTEMS = {
     "fedora": ("43", "user", ("41", "42", "43", "44")),
 }
 DESKTOPS = ("xfce", "lxqt", "mate")
-# Keep legacy image metadata available for start/stop only.
-IMAGE_SYSTEMS = {**SYSTEMS, "alpine": ("latest", "alpine", ("3.21", "3.22", "latest"))}
 JDK_VERSIONS = ("17", "21", "25")
 OPENJDK_VERSIONS = {
     "debian": {"bookworm": ("17",), "trixie": ("21", "25")},
@@ -39,9 +37,6 @@ def supported_jdks(system, version, provider, china=False):
 
 
 def default_jdk(system, version, provider):
-    # Legacy image references may name releases outside the current matrix.
-    if system not in SYSTEMS or version not in SYSTEMS[system][2]:
-        return "21"
     versions = supported_jdks(system, version, provider)
     return "21" if "21" in versions else versions[0]
 
@@ -172,7 +167,7 @@ class BuildConfig:
 
     @property
     def user(self):
-        return IMAGE_SYSTEMS[self.system][1]
+        return SYSTEMS[self.system][1]
 
     @property
     def home(self):
@@ -200,7 +195,7 @@ class BuildConfig:
         short = []
         if self.system != "debian":
             short.append(self.system)
-        if self.version != IMAGE_SYSTEMS[self.system][0]:
+        if self.version != SYSTEMS[self.system][0]:
             short.append(self.version)
         if self.desktop != "xfce":
             short.append(self.desktop)
@@ -219,14 +214,24 @@ class BuildConfig:
                     IMAGE_TAG_TIME=self.timestamp, IMAGE_REF=self.image_ref, CONTAINER_HOME=self.home, CONTAINER_USER=self.user)
 
 
+def resolve_system(args, env):
+    system = args.system or env.get("BASE_SYSTEM") or "debian"
+    if system not in SYSTEMS:
+        raise ValueError(f"Unsupported base system: {system}")
+    default, _, releases = SYSTEMS[system]
+    switching = args.system and args.system != env.get("BASE_SYSTEM")
+    saved_version = None if switching else env.get("BASE_VERSION")
+    version = args.version if args.version is not None else saved_version or default
+    if version not in releases:
+        raise ValueError(f"Unsupported base version {version!r} for {system}")
+    return system, version
+
+
 def resolve_config(args, saved, environ=None):
     env = {**saved, **(os.environ if environ is None else environ)}
     def choose(value, key, default):
         return value if value is not None else env.get(key) or default
-    system = choose(args.system, "BASE_SYSTEM", "debian")
-    if system not in IMAGE_SYSTEMS:
-        raise ValueError(f"Unsupported base system: {system}")
-    version = IMAGE_SYSTEMS[system][0] if args.system and args.system != env.get("BASE_SYSTEM") and args.version is None else choose(args.version, "BASE_VERSION", IMAGE_SYSTEMS[system][0])
+    system, version = resolve_system(args, env)
     desktop = choose(args.desktop, "DESKTOP_TYPE", "xfce")
     provider = choose(args.jdk_provider, "JDK_PROVIDER", "openjdk")
     jdk = choose(args.jdk_version, "OPENJDK_VERSION", default_jdk(system, version, provider))
@@ -306,7 +311,7 @@ class RuntimeConfig:
 
 
 def resolve_runtime_config(args, saved, environ=None):
-    """Use the recorded artifact without rechecking the recipe that produced it."""
+    """Resolve a supported system without querying package availability."""
     env = {**saved, **(os.environ if environ is None else environ)}
     image_options = (args.system, args.version, args.desktop, args.jdk_provider, args.jdk_version, args.namespace, args.china)
     reference = env.get("IMAGE_REF")
@@ -314,7 +319,8 @@ def resolve_runtime_config(args, saved, environ=None):
         return RuntimeConfig.from_build(resolve_config(args, saved, environ))
     if any(character.isspace() for character in reference):
         raise ValueError("IMAGE_REF must not contain whitespace")
-    system_user = IMAGE_SYSTEMS.get(env.get("BASE_SYSTEM", "debian"), (None, "debian", ()))[1]
+    system, _ = resolve_system(args, env)
+    system_user = SYSTEMS[system][1]
     home = env.get("CONTAINER_HOME") or f"/home/{system_user}"
     if not PurePosixPath(home).is_absolute() or "\n" in home or "\r" in home:
         raise ValueError("CONTAINER_HOME must be an absolute container path")

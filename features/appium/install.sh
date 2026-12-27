@@ -15,7 +15,6 @@ if [ "$REMOTE_USER" != root ] && [ "$system" = fedora ]; then
 elif [ "$REMOTE_USER" != root ] && ! command -v sudo >/dev/null; then
     case "$system" in
         debian|ubuntu) apt-get update && apt-get install -y --no-install-recommends sudo && rm -rf /var/lib/apt/lists/* ;;
-        alpine) apk add --no-cache sudo ;;
         arch) pacman -Sy --noconfirm --needed sudo && pacman -Scc --noconfirm ;;
         *) echo "Unsupported distribution: $system" >&2; exit 1 ;;
     esac

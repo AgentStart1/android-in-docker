@@ -95,7 +95,7 @@ python3 scripts/build-image.py -b -s fedora -v 43
 python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin --no-cn-mirror
 ```
 
-默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Android 镜像仅支持 Debian、Ubuntu 和 Fedora。Alpine 已从 Android 镜像构建及验证矩阵中排除，不影响 `desktop-in-docker` 独立构建。
+默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Android 镜像仅支持 Debian、Ubuntu 和 Fedora。
 
 Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17、21、25，默认 21。Fedora 41–44 的中国镜像缺少 Temurin 仓库，构建时请显式选择 `--no-cn-mirror` 或使用下表中的 OpenJDK。
 
@@ -106,7 +106,7 @@ Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17�
 | Ubuntu jammy / noble、Fedora 41 | 17、21、25 | 21 |
 | Fedora 44 | 25 | 25 |
 
-显式指定或已保存的 JDK 优先于默认值。构建前会拒绝不支持的组合，不会自动切换发行版。已有镜像仍可按原引用启动和停止。
+显式指定或已保存的 JDK 优先于默认值。构建前会拒绝不支持的组合，不会自动切换发行版。启动和停止已有镜像时也会检查配置中的系统和版本。
 
 ## Android SDK 与模拟器
 
@@ -116,7 +116,7 @@ Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17�
 
 默认 profile 为 `/home/<user>/android-profiles/android.profile`。可设置 `ANDROID_PROFILE` 选择其他 profile，并将文件绑定挂载到容器。它定义系统镜像包前缀、设备定义、显示和模拟器参数。上游脚本按容器架构选择镜像 ABI。模拟器输出位于 `logs/android_stdout.log` 和 `logs/android_stderr.log`。
 
-硬件加速需要可用的 KVM 设备和相应访问权限。Android Linux 模拟器要求 glibc，因此 Alpine 不受支持。安装 SDK 工具不等于已经验证每种架构和 profile 都能成功启动。
+硬件加速需要可用的 KVM 设备和相应访问权限。Android Linux 模拟器要求 glibc。安装 SDK 工具不等于已经验证每种架构和 profile 都能成功启动。
 
 ### KVM 加速
 
