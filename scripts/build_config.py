@@ -11,15 +11,46 @@ import secrets
 import string
 
 ROOT = Path(__file__).resolve().parents[1]
-# The pinned desktop dependency's x11 image matrix.
+# Android-supported subset of the desktop dependency's X11 matrix.
 SYSTEMS = {
     "debian": ("trixie", "debian", ("bookworm", "trixie")),
     "ubuntu": ("noble", "ubuntu", ("jammy", "noble")),
     "fedora": ("43", "user", ("41", "42", "43", "44")),
-    "alpine": ("latest", "alpine", ("3.21", "3.22", "latest")),
 }
 DESKTOPS = ("xfce", "lxqt", "mate")
+JDK_VERSIONS = ("17", "21", "25")
+OPENJDK_VERSIONS = {
+    "debian": {"bookworm": ("17",), "trixie": ("21", "25")},
+    "ubuntu": {"jammy": JDK_VERSIONS, "noble": JDK_VERSIONS},
+    "fedora": {"41": JDK_VERSIONS, "42": ("21", "25"), "43": ("21", "25"), "44": ("25",)},
+}
 CN_TIMEZONES = {"Asia/Shanghai", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Urumqi", "PRC"}
+
+
+def supported_jdks(system, version, provider, china=False):
+    """Filter missing repositories before selecting packages."""
+    if china and system == "fedora" and version in ("41", "42", "43", "44") and provider == "temurin":
+        return ()
+    if provider == "temurin":
+        return JDK_VERSIONS
+    return OPENJDK_VERSIONS[system][version]
+
+
+def default_jdk(system, version, provider):
+    versions = supported_jdks(system, version, provider)
+    return "21" if "21" in versions else versions[0]
+
+
+def matrix_recipes():
+    """Yield buildable recipes with the default OpenJDK first in each row."""
+    for system, (_, _, releases) in SYSTEMS.items():
+        for version in releases:
+            for desktop in DESKTOPS:
+                for china in (False, True):
+                    for provider in ("openjdk", "temurin"):
+                        default = default_jdk(system, version, provider)
+                        for jdk in sorted(supported_jdks(system, version, provider, china), key=lambda j: j != default):
+                            yield system, version, desktop, china, provider, jdk
 
 
 def argument_parser():
@@ -183,17 +214,27 @@ class BuildConfig:
                     IMAGE_TAG_TIME=self.timestamp, IMAGE_REF=self.image_ref, CONTAINER_HOME=self.home, CONTAINER_USER=self.user)
 
 
+def resolve_system(args, env):
+    system = args.system or env.get("BASE_SYSTEM") or "debian"
+    if system not in SYSTEMS:
+        raise ValueError(f"Unsupported base system: {system}")
+    default, _, releases = SYSTEMS[system]
+    switching = args.system and args.system != env.get("BASE_SYSTEM")
+    saved_version = None if switching else env.get("BASE_VERSION")
+    version = args.version if args.version is not None else saved_version or default
+    if version not in releases:
+        raise ValueError(f"Unsupported base version {version!r} for {system}")
+    return system, version
+
+
 def resolve_config(args, saved, environ=None):
     env = {**saved, **(os.environ if environ is None else environ)}
     def choose(value, key, default):
         return value if value is not None else env.get(key) or default
-    system = choose(args.system, "BASE_SYSTEM", "debian")
-    if system not in SYSTEMS:
-        raise ValueError(f"Unsupported base system: {system}")
-    version = SYSTEMS[system][0] if args.system and args.system != env.get("BASE_SYSTEM") and args.version is None else choose(args.version, "BASE_VERSION", SYSTEMS[system][0])
+    system, version = resolve_system(args, env)
     desktop = choose(args.desktop, "DESKTOP_TYPE", "xfce")
     provider = choose(args.jdk_provider, "JDK_PROVIDER", "openjdk")
-    jdk = choose(args.jdk_version, "OPENJDK_VERSION", "21")
+    jdk = choose(args.jdk_version, "OPENJDK_VERSION", default_jdk(system, version, provider))
     namespace = choose(args.namespace, "DOCKER_USERNAME", "")
     timestamp = env.get("IMAGE_TAG_TIME", "")
     if not re.fullmatch(r"[0-9]{12,14}", timestamp):
@@ -229,12 +270,25 @@ def validate_image_config(config):
 def validate_build_config(config, *, publish=False):
     """Validate the final recipe before saving it or starting any build."""
     validate_image_config(config)
+    if config.system not in SYSTEMS:
+        raise ValueError(f"Unsupported Android image base system: {config.system}")
     if config.version not in SYSTEMS[config.system][2]:
         raise ValueError(f"Unsupported base version {config.version!r} for {config.system}")
     if config.desktop not in DESKTOPS:
-        raise ValueError(f"Unsupported desktop: {config.desktop}")
-    if config.system == "fedora" and int(config.version) >= 44 and config.provider == "openjdk" and config.jdk == "21":
-        raise ValueError("Fedora 44 no longer ships OpenJDK 21; use --jdk-provider temurin or --jdk-version 25")
+        raise ValueError(f"Unsupported desktop: {config.system}/{config.desktop}")
+    if int(config.jdk) < 17:
+        raise ValueError("Android SDK avdmanager requires JDK 17 or later")
+    versions = supported_jdks(config.system, config.version, config.provider, config.china)
+    if not versions:
+        raise ValueError(f"Fedora {config.version} Temurin repository unavailable on the China mirror. "
+                         "Use --no-cn-mirror or select a supported OpenJDK version.")
+    if config.jdk not in versions:
+        if config.jdk in JDK_VERSIONS:
+            alternative = "--jdk-provider temurin" if supported_jdks(
+                config.system, config.version, "temurin", config.china) else "--no-cn-mirror --jdk-provider temurin"
+            raise ValueError(f"{config.system.title()} {config.version} does not ship OpenJDK {config.jdk}; "
+                             f"use {alternative} or choose OpenJDK {', '.join(versions)}")
+        raise ValueError(f"Unsupported JDK {config.jdk}; choose from {', '.join(versions)}")
     if publish and not config.namespace:
         raise ValueError("Publishing requires --namespace or DOCKER_USERNAME")
 
@@ -257,7 +311,7 @@ class RuntimeConfig:
 
 
 def resolve_runtime_config(args, saved, environ=None):
-    """Use the recorded artifact without rechecking the recipe that produced it."""
+    """Resolve a supported system without querying package availability."""
     env = {**saved, **(os.environ if environ is None else environ)}
     image_options = (args.system, args.version, args.desktop, args.jdk_provider, args.jdk_version, args.namespace, args.china)
     reference = env.get("IMAGE_REF")
@@ -265,7 +319,8 @@ def resolve_runtime_config(args, saved, environ=None):
         return RuntimeConfig.from_build(resolve_config(args, saved, environ))
     if any(character.isspace() for character in reference):
         raise ValueError("IMAGE_REF must not contain whitespace")
-    system_user = SYSTEMS.get(env.get("BASE_SYSTEM", "debian"), (None, "debian", ()))[1]
+    system, _ = resolve_system(args, env)
+    system_user = SYSTEMS[system][1]
     home = env.get("CONTAINER_HOME") or f"/home/{system_user}"
     if not PurePosixPath(home).is_absolute() or "\n" in home or "\r" in home:
         raise ValueError("CONTAINER_HOME must be an absolute container path")

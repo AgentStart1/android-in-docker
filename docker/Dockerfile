@@ -11,7 +11,7 @@ ARG USER_GID=$USER_UID
 ARG JDK_PROVIDER=openjdk
 ARG OPENJDK_VERSION=21
 ARG TOOL_SOURCE=default
-ARG APPIUM_VERSION=3.3.0
+ARG APPIUM_VERSION=4.1.0
 ENV JAVA_HOME=/usr/local/java/current \
     NVM_DIR=/usr/local/nvm \
     PYTHON_PATH=/usr/local/python/current \
@@ -40,4 +40,6 @@ RUN chmod +x /home/${USERNAME}/bin/*.sh
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
+RUN mkdir -p Android/Sdk .android/avd .vscode/data .vscode/extensions .config/Code
 EXPOSE 22 5555 4723
+CMD ["with-kvm", "./bin/entrypoint.sh", "Android/Sdk", ".android/avd", ".vscode", ".config/Code"]

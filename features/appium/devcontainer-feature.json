@@ -1,13 +1,13 @@
 {
   "id": "appium",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Appium",
   "description": "Install Appium with the UiAutomator2 driver and storage/inspector plugins for the Dev Container remote user.",
   "options": {
     "version": {
       "type": "string",
-      "default": "3.3.0",
-      "description": "Appium npm package version."
+      "default": "4.1.0",
+      "description": "Exact Appium 4 server version (4.x.y)."
     }
   },
   "installsAfter": [

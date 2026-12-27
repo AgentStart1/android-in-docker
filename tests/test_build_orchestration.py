@@ -1,4 +1,6 @@
 import itertools
+import importlib.util
+from unittest.mock import patch
 import json
 import os
 from pathlib import Path
@@ -33,10 +35,54 @@ class BuildOrchestrationTests(unittest.TestCase):
     def commands(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
+    def test_desktop_staging_preserves_nested_build_helpers(self):
+        spec = importlib.util.spec_from_file_location("android_build_entry", ROOT / "scripts/build-image.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        staged_root = Path(self.temp.name) / "staging-source"
+        source = staged_root / "external/desktop-in-docker"
+        for relative in ("scripts/build_image.py", "docker/build/helper.sh", "build/generated.txt", ".env"):
+            path = source / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture")
+        config = entry.resolve_config(entry.argument_parser().parse_args([]), {}, {})
+
+        def inspect_stage(args, *, cwd):
+            self.assertTrue((cwd / "docker/build/helper.sh").is_file())
+            self.assertFalse((cwd / "build").exists())
+            self.assertNotEqual((cwd / ".env").read_text(), "fixture")
+
+        with patch.object(entry, "ROOT", staged_root), patch.object(entry, "run", side_effect=inspect_stage):
+            entry.build_desktop(config, False)
+
+    def test_debian_lxqt_stages_the_upstream_recipe_unchanged(self):
+        spec = importlib.util.spec_from_file_location("android_build_entry", ROOT / "scripts/build-image.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        recipe = Path("docker/dockerfiles/x11/lxqt/debian.Dockerfile")
+        original = (ROOT / "external/desktop-in-docker" / recipe).read_bytes()
+
+        def inspect_stage(args, *, cwd):
+            self.assertEqual((cwd / recipe).read_bytes(), original)
+
+        for version in ("bookworm", "trixie"):
+            with self.subTest(version=version):
+                args = entry.argument_parser().parse_args(["-s", "debian", "-v", version, "-d", "lxqt"])
+                with patch.object(entry, "run", side_effect=inspect_stage) as build:
+                    entry.build_desktop(entry.resolve_config(args, {}, {}), False)
+                    build.assert_called_once()
+
     def test_build_matrix_forwards_selected_options(self):
-        users = {"debian": "debian", "ubuntu": "ubuntu", "fedora": "user", "alpine": "alpine"}
+        users = {"debian": "debian", "ubuntu": "ubuntu", "fedora": "user"}
         for system, provider, mirror in itertools.product(users, ("openjdk", "temurin"), ("--cn-mirror", "--no-cn-mirror")):
             with self.subTest(system=system, provider=provider, mirror=mirror):
+                if system == "fedora" and provider == "temurin" and mirror == "--cn-mirror":
+                    before = self.commands()
+                    result = self.build("-b", mirror, "--jdk-provider", provider, "-s", system, check=False)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("--no-cn-mirror", result.stdout)
+                    self.assertEqual(self.commands(), before)
+                    continue
                 self.build("-b", mirror, "-z", "UTC", "--jdk-provider", provider, "-s", system)
                 args = next(args for args in reversed(self.commands()) if args[:2] == ["docker", "build"] and args[args.index("-f") + 1] == "docker/Dockerfile")
                 options = build_options(args)
@@ -99,7 +145,35 @@ class BuildOrchestrationTests(unittest.TestCase):
                       "-c", "-b", "-s", "fedora", "-v", "44", "-j", "25"],
                      env=self.env, input="21\n\n\n", check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Fedora 44 no longer ships", result.stdout)
+        self.assertIn("Fedora 44 does not ship", result.stdout)
+        self.assertEqual(self.config_path.read_bytes(), original)
+        self.assertEqual(self.commands(), [])
+
+    def test_trixie_removed_openjdk_versions_stop_before_docker_and_preserve_configuration(self):
+        write_env(self.config_path, {"IMAGE_REF": "example/android:existing", "VNC_PASSWD": "keep-me"})
+        original = self.config_path.read_bytes()
+        for operation in ("-b", "-P"):
+            for jdk in ("8", "11", "17"):
+                for mirror in ("--cn-mirror", "--no-cn-mirror"):
+                    with self.subTest(operation=operation, jdk=jdk, mirror=mirror):
+                        result = self.build(operation, "--namespace", "example", "-s", "debian", "-v", "trixie", "-j", jdk, mirror, check=False)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Android SDK" if jdk != "17" else "Debian trixie does not ship OpenJDK 17", result.stdout)
+                        if jdk == "17":
+                            self.assertIn("--jdk-provider temurin", result.stdout)
+                        else:
+                            self.assertNotIn("--jdk-provider temurin", result.stdout)
+                        self.assertEqual(self.config_path.read_bytes(), original)
+                        self.assertEqual(self.commands(), [])
+
+    def test_trixie_interactive_removed_jdk_stops_before_persistence(self):
+        write_env(self.config_path, {"IMAGE_REF": "example/android:existing"})
+        original = self.config_path.read_bytes()
+        result = run([sys.executable, ROOT / "scripts/build-image.py", "--config", self.config_path,
+                      "-c", "-b", "-s", "debian", "-v", "trixie"],
+                     env=self.env, input="17\n\n\n", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Debian trixie does not ship OpenJDK 17", result.stdout)
         self.assertEqual(self.config_path.read_bytes(), original)
         self.assertEqual(self.commands(), [])
 

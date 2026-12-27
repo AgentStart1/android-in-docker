@@ -34,6 +34,7 @@ class RuntimeCommandTests(DockerImageTests):
             (temporary / "logs").mkdir(mode=0o777)
             (temporary / "logs").chmod(0o777)
             (temporary / "authorized_keys").write_text("")
+            (temporary / "authorized_keys").chmod(0o600)
             if not data.exists():
                 data.mkdir()
                 stack.callback(data.rmdir)

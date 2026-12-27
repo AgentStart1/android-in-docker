@@ -5,4 +5,8 @@ if [ ! -f /usr/sbin/sshd ]; then
     exit 1
 fi
 
-sudo /usr/sbin/sshd -D
+# Fedora normally generates host keys via systemd, which is absent here.
+if [ -f /etc/fedora-release ]; then
+    sudo -n /usr/bin/ssh-keygen -A || exit 1
+fi
+exec sudo -n /usr/sbin/sshd -D -e

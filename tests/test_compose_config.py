@@ -25,9 +25,21 @@ class ComposeConfigTests(unittest.TestCase):
                     config = resolve_config(argument_parser().parse_args(["-s", system, "--namespace", namespace]), {}, {})
                     write_env(self.path, config.persisted())
                     env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(self.path)}
-                    service = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]["android"]
+                    services = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]
+                    service = services["android"]
+                    self.assertEqual(set(services), {"android"})
+                    volumes = {v["target"] for v in service["volumes"] if v["type"] == "volume"}
+                    self.assertEqual(volumes, {f"{config.home}/{path}" for path in (
+                        ".desktop-in-docker", ".cache/mozilla/firefox", ".mozilla/firefox",
+                        ".vscode", ".config/Code", "Android/Sdk", ".android/avd")})
+                    binds = [v for v in service["volumes"] if v["type"] == "bind"]
+                    self.assertTrue(all(not v.get("bind", {}).get("create_host_path") for v in binds))
+                    self.assertTrue(next(v for v in binds if v["target"].endswith("/authorized_keys"))["read_only"])
+                    self.assertNotIn("group_add", service)
+                    self.assertEqual(service["devices"][0]["target"], "/dev/kvm")
                     self.assertEqual(service["image"], config.image_ref)
                     targets = [volume["target"] for volume in service["volumes"]]
+                    self.assertIn(f"{config.home}/.desktop-in-docker", targets)
                     self.assertIn(f"{config.home}/Android/Sdk", targets)
                     self.assertIn(f"{config.home}/.ssh/authorized_keys", targets)
 

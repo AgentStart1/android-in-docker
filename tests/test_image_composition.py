@@ -57,12 +57,13 @@ class ImageCompositionTests(unittest.TestCase):
         cls.key = cls.temporary / "identity"
         run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", cls.key])
         (cls.temporary / "authorized_keys").write_text(cls.key.with_suffix(".pub").read_text())
+        (cls.temporary / "authorized_keys").chmod(0o600)
         cls.compose = ["docker", "compose", "-f", "docker/compose/docker-compose.yml", "-f", "docker/compose/docker-compose.kvm.yml",
                        "-f", "tests/compose/runtime-smoke.yml", "--project-name", cls.project]
         stack.callback(run, [*cls.compose, "down", "--volumes"], env=cls.env, check=False)
         run([*cls.compose, "up", "-d", "--no-build", "--pull", "never"], env=cls.env)
         cls.container = run([*cls.compose, "ps", "-q", "android"], env=cls.env).stdout.strip()
-        run(["docker", "exec", "-d", cls.container, "bash", "-lc", "exec appium --address 0.0.0.0 --port 4723" ])
+        run(["docker", "exec", "-d", cls.container, f"{cls.config.home}/bin/start-appium.sh"])
 
     @classmethod
     def port(cls, number):
@@ -81,6 +82,35 @@ class ImageCompositionTests(unittest.TestCase):
                 targets = [volume["target"] for volume in service["volumes"]]
                 self.assertIn(f"{config.home}/Android/Sdk", targets)
                 self.assertIn(f"{config.home}/.android/avd", targets)
+
+    def test_kvm_access_as_selected_user(self):
+        run(["docker", "exec", self.container, "python", "-c",
+             "import fcntl, os; assert os.getuid() != 0; "
+             "fd = os.open('/dev/kvm', os.O_RDWR); assert fcntl.ioctl(fd, 0xae00, 0) == 12"])
+
+    def test_kvm_preserves_docker_supplementary_groups(self):
+        run(["docker", "run", "--rm", "--pull", "never", "--network", "none",
+             "--device", "/dev/kvm", "--group-add", "18001", "--entrypoint", "bash",
+             self.config.image_ref, "-ec", """
+            getent group kvm
+            id -G > /tmp/before
+            sha256sum /etc/group /etc/passwd > /tmp/accounts
+            with-kvm bash -ec '
+                test "$(id -G)" = "$(cat /tmp/before)"
+                id -G | grep -qw 18001
+                sha256sum -c /tmp/accounts
+                exec 3<>/dev/kvm
+            '
+        """])
+
+    def test_kvm_rejects_an_inaccessible_bind_mount(self):
+        placeholder = self.temporary / "not-a-device"
+        placeholder.touch(mode=0)
+        result = run(["docker", "run", "--rm", "--pull", "never", "--network", "none",
+                      "-v", f"{placeholder}:/dev/kvm:ro", "--entrypoint", "with-kvm",
+                      self.config.image_ref, "true"], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot verify a private KVM node", result.stdout)
 
     def test_saved_literal_configuration_reaches_container(self):
         for key, expected in {**self.literals, "VNC_PASSWD": self.config.password}.items():
@@ -116,14 +146,19 @@ class ImageCompositionTests(unittest.TestCase):
         page = wait_http(f"http://127.0.0.1:{self.port(6080)}/vnc.html")
         self.assertIn(b"noVNC", page)
 
-    def test_appium_status_is_ready(self):
-        status = json.loads(wait_http(f"http://127.0.0.1:{self.port(4723)}/status"))
-        self.assertTrue(status["value"]["ready"])
+    def test_appium_server_and_plugins_are_ready(self):
+        base = f"http://127.0.0.1:{self.port(4723)}"
+        status = json.loads(wait_http(base + "/status"))["value"]
+        self.assertTrue(status["ready"])
+        metadata = json.loads((ROOT / "features/appium/devcontainer-feature.json").read_text())
+        self.assertEqual(status["build"]["version"], metadata["options"]["version"]["default"])
+        self.assertIn(b"<html", wait_http(base + "/inspector").lower())
+        self.assertIsInstance(json.loads(wait_http(base + "/appium/storage/list"))["value"], list)
 
     def test_ssh_authenticates_with_authorized_key(self):
         command = ["ssh", "-i", self.key, "-p", self.port(22), "-o", "BatchMode=yes", "-o", "ConnectTimeout=3",
                    "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "IdentitiesOnly=yes",
-                   f"{self.config.user}@127.0.0.1", "id -un"]
+                   f"{self.config.user}@127.0.0.1", "test -r /dev/kvm && test -w /dev/kvm && id -un"]
         deadline = time.monotonic() + 45
         while True:
             result = run(command, check=False)

@@ -8,7 +8,7 @@ resolve_feature_source PYTHON_SOURCE
 SYSTEM_ID=$( . /etc/os-release; printf '%s' "$ID")
 case "$SYSTEM_ID" in
     debian|ubuntu) SYSTEM=debian ;;
-    alpine|arch|fedora) SYSTEM="$SYSTEM_ID" ;;
+    arch|fedora) SYSTEM="$SYSTEM_ID" ;;
     *) echo "Unsupported distribution: $SYSTEM_ID" >&2; exit 1 ;;
 esac
 requested_index="${INDEXURL:-${PYTHON_INDEX_URL:-${PIP_INDEX_URL:-}}}"

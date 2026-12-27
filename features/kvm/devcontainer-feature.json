@@ -1,7 +1,7 @@
 {
   "id": "kvm",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Kvm",
-  "description": "Install and configure kvm for desktop-based development containers.",
+  "description": "Add the remote user to kvm and configure the private Docker KVM device at startup.",
   "options": {}
 }

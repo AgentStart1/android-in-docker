@@ -1,6 +1,6 @@
 FROM debian:trixie
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
-RUN groupadd -g 992 existingkvm && useradd -m -s /bin/bash -u 1000 debian
+RUN useradd -m -s /bin/bash -u 1000 debian
 ENV JAVA_HOME=/usr/local/java/current NVM_DIR=/usr/local/nvm \
     PYTHON_PATH=/usr/local/python/current PIPX_HOME=/usr/local/py-utils PIPX_BIN_DIR=/usr/local/py-utils/bin
 ENV PATH=${JAVA_HOME}/bin:${NVM_DIR}/current/bin:${PYTHON_PATH}/bin:${PIPX_BIN_DIR}:${PATH}

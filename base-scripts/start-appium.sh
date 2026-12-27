@@ -1,2 +1,2 @@
 #!/bin/sh
-appium --use-plugins=storage,inspector --allow-cors
+exec appium --use-plugins=storage,inspector '--allow-insecure=*:cors'

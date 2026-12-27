@@ -1,6 +1,6 @@
 # Android in Docker
 
-容器化桌面与 Java 开发环境，提供 Appium 以实现 Android 自动化。每个镜像都包含 noVNC、VNC、JDK、Node.js、Python、Appium、SSH 和 Git。Debian/Ubuntu 和 Fedora 镜像还安装 VS Code。只提供一套镜像配置，无需区分标准模式与开发模式。
+容器化桌面与 Java 开发环境，提供 Appium 以实现 Android 自动化。每个镜像都包含 noVNC、VNC、JDK、Node.js、Python、Appium、SSH、Git 和 VS Code。
 
 Android SDK 安装、AVD 创建和模拟器启动由固定版本的 `android-profile` 子模块提供。不包含 Android Studio 安装和 Docker-in-Docker。
 
@@ -32,12 +32,17 @@ python3 scripts/build-image.py -c
 构建并启动环境：
 
 ```sh
-mkdir -p data
+mkdir -p data logs
 touch data/authorized_keys
+chmod 600 data/authorized_keys
 python3 scripts/build-image.py -b -S
 ```
 
 连接前，将 SSH 公钥添加到 `data/authorized_keys`。密码认证已禁用。
+
+使用新版 Compose 前请重新构建桌面及 Android 镜像。`-S` 会创建缺失的 `logs` 目录和空的 `data/authorized_keys` 文件，保留已有文件的权限和内容。直接运行 Compose 时须提前创建这两个路径。容器用户需要能写入日志目录，SSH 授权文件以只读方式挂载。
+
+新命名卷使用 Docker 默认的目录初始化行为。启动 Supervisor 前会检查日志、运行目录、历史记录、Firefox、VS Code、SDK 和 AVD 目录。目录不存在或不可写时，启动脚本会报告路径、UID 和 GID，不自动迁移旧卷。上游 `android-profile` 的 SDK 安装脚本仍会递归调整 SDK 目录的所有权，请勿将宿主机 SDK 目录绑定到该位置。
 
 Docker 自动分配宿主端口，脚本启动后打印连接地址。可用服务如下：
 
@@ -49,14 +54,13 @@ Docker 自动分配宿主端口，脚本启动后打印连接地址。可用服�
 | 模拟器 ADB | 5555 | 可用性取决于模拟器 profile 和网络绑定 |
 | SSH | 22 | `ssh -p <port> debian@localhost` |
 
-Appium 已安装，但不会由 Supervisor 启动。需要时在容器内手动启动：
+Appium 4 由用户手动启动。以下命令同时加载 Storage 和 Inspector，并启用跨域访问。请仅在可信网络开放映射端口。
 
 ```sh
 ~/bin/start-appium.sh
-# Or: appium --use-plugins=storage,inspector --allow-cors
 ```
 
-SSH 用户名取决于基础系统：Debian 为 `debian`，Ubuntu 为 `ubuntu`，Fedora 为 `user`，Alpine 为 `alpine`。
+SSH 用户名取决于基础系统：Debian 为 `debian`，Ubuntu 为 `ubuntu`，Fedora 为 `user`。
 
 不构建而直接启动已有镜像，或停止环境：
 
@@ -91,10 +95,21 @@ python3 scripts/build-image.py -b --jdk-provider temurin
 python3 scripts/build-image.py -b -s ubuntu -v noble
 python3 scripts/build-image.py -b -s fedora -v 43
 # Fedora 44 requires Temurin for JDK 21, or a system OpenJDK 25 selection:
-python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin
+python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin --no-cn-mirror
 ```
 
-默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Debian、Ubuntu、Fedora 和 Alpine 构建受固定版本桌面项目支持组合的约束。其当前 X11 构建拒绝 Arch 和高于 24.04 的 Ubuntu 版本，包括 `resolute`。Alpine 使用 musl，添加要求 glibc 的工具前先检查兼容性。
+默认使用 Debian `trixie`、Xfce 和 OpenJDK 21。Android 镜像仅支持 Debian、Ubuntu 和 Fedora。
+
+Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17、21、25，默认 21。Fedora 41–44 的中国镜像缺少 Temurin 仓库，构建时请显式选择 `--no-cn-mirror` 或使用下表中的 OpenJDK。
+
+| 系统 | OpenJDK 可选版本 | 默认 OpenJDK |
+|---|---|---|
+| Debian bookworm | 17 | 17 |
+| Debian trixie、Fedora 42 / 43 | 21、25 | 21 |
+| Ubuntu jammy / noble、Fedora 41 | 17、21、25 | 21 |
+| Fedora 44 | 25 | 25 |
+
+显式指定或已保存的 JDK 优先于默认值。构建前会拒绝不支持的组合，不会自动切换发行版。启动和停止已有镜像时也会检查配置中的系统和版本。
 
 ## Android SDK 与模拟器
 
@@ -104,13 +119,13 @@ python3 scripts/build-image.py -b -s fedora -v 44 --jdk-provider temurin
 
 默认 profile 为 `/home/<user>/android-profiles/android.profile`。可设置 `ANDROID_PROFILE` 选择其他 profile，并将文件绑定挂载到容器。它定义系统镜像包前缀、设备定义、显示和模拟器参数。上游脚本按容器架构选择镜像 ABI。模拟器输出位于 `logs/android_stdout.log` 和 `logs/android_stderr.log`。
 
-硬件加速需要可用的 KVM 设备和相应访问权限。Android Linux 模拟器要求 glibc，因此 Alpine 不受支持。安装 SDK 工具不等于已经验证每种架构和 profile 都能成功启动。
+硬件加速需要可用的 KVM 设备和相应访问权限。Android Linux 模拟器要求 glibc。安装 SDK 工具不等于已经验证每种架构和 profile 都能成功启动。
 
 ### KVM 加速
 
-`kvm` Feature 保留原有用户组配置：复用或创建 GID 为 `992` 和 `993` 的组（`hostkvm1` 和 `hostkvm2`），并将容器用户加入其中。宿主 KVM 组 ID 不同时，需要匹配容器权限。
+构建镜像时，安装器将用户加入容器内的 `kvm` 组。启动时若用户缺少访问权限，`with-kvm` 会检查 Docker 映射的设备节点，并将私有节点的属组设为 `kvm`。无需迁移系统组或重新登录。请使用 `--device`，不要绑定挂载宿主机的 `/dev` 或 `/dev/kvm`。可在容器内运行 `emulator -accel-check` 检查加速。详见 [KVM 安装与运行规则](features/README.md#安装与运行规则)。
 
-`python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需设置 `KVM_GID` 或使用特权模式。模拟器加速设置由 Android profile 控制。
+`python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需使用特权模式。模拟器加速设置由 Android profile 控制。
 
 手动启动：
 
@@ -174,7 +189,7 @@ Android 镜像标签格式：
 | `-v, --version <version>` | 选择基础系统版本 |
 | `-d, --desktop <xfce\|lxqt\|mate>` | 选择桌面，默认 `xfce` |
 | `--jdk-provider <openjdk\|temurin>` | 选择 JDK 提供方，默认 `openjdk` |
-| `-j, --jdk-version <version>` | 选择 JDK 主版本，默认 `21` |
+| `-j, --jdk-version <version>` | 选择 `17`、`21` 或 `25`，默认值见上表 |
 | `-p, --password <password>` | 设置 VNC 密码 |
 | `-z, --timezone <timezone>` | 设置时区；未设置时从宿主检测 |
 | `--cn-mirror` | 启用中国镜像源和 `cn` 标签 |
@@ -198,7 +213,7 @@ android-build --help
 
 ## Compose 与开发容器
 
-[`docker/compose/docker-compose.yml`](docker/compose/docker-compose.yml) 定义服务和端口、SSH 授权密钥、日志、SDK/AVD 存储、shell 历史和开发缓存。镜像标签不再包含 `-dev` 后缀，也不再接受 `-D` / `--dev`。
+[`docker/compose/docker-compose.yml`](docker/compose/docker-compose.yml) 定义服务和端口、SSH 授权密钥、日志、SDK/AVD 存储、shell 历史和开发缓存。
 
 ## Dev Container Features
 
@@ -212,12 +227,12 @@ Android SDK、AVD 和模拟器的 Supervisor 日志挂载在 `./logs`。手动�
 tail -f ./logs/android_stdout.log ./logs/android_stderr.log
 docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml ps
 docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android bash
-docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android supervisorctl status
+docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/compose/docker-compose.kvm.yml exec android sh -c 'supervisorctl -c "$HOME/supervisor/supervisord.conf" status'
 ```
 
 这些命令使用默认配置文件和项目名。通过 `--project-name` 启动时，对诊断命令传入相同的项目名。使用基础 Compose 文件手动启动时，省略 KVM 覆盖文件。
 
-使用非默认镜像标签、命名空间或主目录时，保留构建脚本保存的 `IMAGE_REF` 和 `CONTAINER_HOME`。Compose 不再使用 `IMAGE_TAG`。
+使用非默认镜像标签、命名空间或主目录时，保留构建脚本保存的 `IMAGE_REF` 和 `CONTAINER_HOME`。
 
 自动检测端口并打开本地 VNC 客户端：
 
@@ -241,6 +256,7 @@ docker compose --env-file .env -f docker/compose/docker-compose.yml -f docker/co
 | `external/desktop-in-docker/` | 固定版本的上游桌面源码子模块 |
 | `external/android-profile/` | 固定版本的 SDK 安装、AVD 创建、启动脚本和 profile |
 | `tests/test_build_orchestration.py` | 使用模拟 Docker 的构建编排测试 |
+| `tests/smoke_appium.py` | 在运行中的模拟器上验证 UiAutomator2 会话和界面操作 |
 | `tests/smoke_features.py` | 真实工具、虚拟环境和 KVM 安装器测试 |
 | `tests/test_android_startup.py` | SDK/AVD/模拟器启动顺序与失败处理 |
 

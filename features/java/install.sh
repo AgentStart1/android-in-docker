@@ -8,7 +8,7 @@ resolve_feature_source JAVA_SOURCE
 SYSTEM_ID=$( . /etc/os-release; printf '%s' "$ID")
 case "$SYSTEM_ID" in
     debian|ubuntu) SYSTEM=debian ;;
-    alpine|arch|fedora) SYSTEM="$SYSTEM_ID" ;;
+    arch|fedora) SYSTEM="$SYSTEM_ID" ;;
     *) echo "Unsupported distribution: $SYSTEM_ID" >&2; exit 1 ;;
 esac
 OPENJDK_VERSION="${VERSION:-21}"
