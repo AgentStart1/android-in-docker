@@ -1,0 +1,24 @@
+name: Check Dev Container Features
+
+on:
+  workflow_call:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'features/**'
+      - 'scripts/prepare-feature-release.py'
+      - 'tests/test_feature_*.py'
+      - 'tests/support.py'
+      - '.github/workflows/check-features.yml'
+      - '.github/workflows/publish-features.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check source selection and packaging
+        run: python3 -m unittest discover -s tests -p 'test_feature_*.py' -v
