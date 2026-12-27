@@ -84,28 +84,39 @@ class ImageCompositionTests(unittest.TestCase):
                 self.assertIn(f"{config.home}/.android/avd", targets)
 
     def test_kvm_access_as_selected_user(self):
-        run(["docker", "exec", self.container, "with-kvm", "python", "-c",
+        run(["docker", "exec", self.container, "python", "-c",
              "import fcntl, os; assert os.getuid() != 0; "
              "fd = os.open('/dev/kvm', os.O_RDWR); assert fcntl.ioctl(fd, 0xae00, 0) == 12"])
 
-    def test_kvm_group_tracks_device_without_changing_login_groups(self):
-        # This disposable container has no device mapping. Use a private file
-        # to exercise different GIDs without touching a real KVM device.
+    def test_kvm_group_migration_skips_mounts_and_preserves_service_users(self):
+        # Exercise a fresh system group without changing any device, even in the test.
         run(["docker", "run", "--rm", "--pull", "never", "--network", "none",
-             "--entrypoint", "bash", self.config.image_ref, "-ec", """
-            original=$(id -G)
-            login_groups=$(id -G "$(id -un)")
-            device=$(mktemp)
-            sudo -n ln -s "$device" /dev/kvm
-            sudo -n chown root "$device"
-            sudo -n chmod 660 "$device"
-            for gid in 18451 28742; do
-                sudo -n chgrp "$gid" "$device"
-                with-kvm bash -ec 'exec 3<>/dev/kvm; test "$(id -u)" != 0'
-                test "$(id -G)" = "$original"
-                test "$(id -G "$(id -un)")" = "$login_groups"
-            done
-        """])
+             "--user", "root", "--tmpfs", "/volume with spaces", "--entrypoint", "/usr/bin/python3",
+             self.config.image_ref, "-I", "-c", """
+import grp, os, pwd, runpy, subprocess, sys
+from pathlib import Path
+
+configure = runpy.run_path("/usr/local/lib/configure-kvm.py")["configure_group"]
+user = pwd.getpwnam(sys.argv[1])
+subprocess.run(["groupadd", "-r", "testservice"], check=True)
+subprocess.run(["useradd", "-r", "-g", "testservice", "testservice"], check=True)
+gid = grp.getgrnam("testservice").gr_gid
+volume = Path("/volume with spaces/data")
+local = Path("/var/lib/service-data")
+link = Path("/var/lib/service-link")
+volume.touch()
+local.touch()
+link.symlink_to(volume)
+for path in (volume, local, link):
+    os.chown(path, -1, gid, follow_symlinks=False)
+configure(user, gid)
+configure(user, gid)
+new = grp.getgrnam("testservice").gr_gid
+assert new != gid and pwd.getpwnam("testservice").pw_gid == new
+assert local.stat().st_gid == link.lstat().st_gid == new
+assert volume.stat().st_gid == gid
+assert gid in os.getgrouplist(user.pw_name, user.pw_gid)
+""", self.config.user])
 
     def test_saved_literal_configuration_reaches_container(self):
         for key, expected in {**self.literals, "VNC_PASSWD": self.config.password}.items():
@@ -153,7 +164,7 @@ class ImageCompositionTests(unittest.TestCase):
     def test_ssh_authenticates_with_authorized_key(self):
         command = ["ssh", "-i", self.key, "-p", self.port(22), "-o", "BatchMode=yes", "-o", "ConnectTimeout=3",
                    "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "IdentitiesOnly=yes",
-                   f"{self.config.user}@127.0.0.1", "id -un"]
+                   f"{self.config.user}@127.0.0.1", "test -r /dev/kvm && test -w /dev/kvm && id -un"]
         deadline = time.monotonic() + 45
         while True:
             result = run(command, check=False)

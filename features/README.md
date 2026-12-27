@@ -9,7 +9,7 @@
 | `python` | `source`、`timezone`、`indexUrl` | 通过发行版包安装 Python 3、pip、virtualenv 和 pipx |
 | `ssh` | — | OpenSSH、密钥认证、启动脚本和 Supervisor 服务 |
 | `appium` | `version` | Appium 4.1.0、UiAutomator2 10.12.4、Storage 3.0.3、Inspector 2026.12.1 |
-| `kvm` | — | 安装 `with-kvm`，按映射设备的实际 GID 启动命令 |
+| `kvm` | — | 安装 `with-kvm`，在启动服务前配置用户的 KVM 组 |
 
 Features 使用 Dev Container 根据 `remoteUser` 提供的 `_REMOTE_USER` 和 `_REMOTE_USER_HOME` 完成用户专用配置，要求用户已经存在。SSH 服务集成面向 desktop-in-docker 镜像，后者提供 Supervisor 和该用户的免密 sudo。KVM 设备映射属于使用方项目的运行配置。应在 Appium 前选择 Java 和 Node.js Features；本地 Features 使用 `overrideFeatureInstallOrder`。
 
@@ -51,7 +51,9 @@ Node 和 Python 安装脚本在本仓库维护。Node 下载 NVM 和 Node.js，P
 - 桌面 VS Code 由项目镜像前提脚本在 Debian/Ubuntu 和 Fedora 安装，不作为 Feature 发布。
 - Node.js 包含 npm 配置：中国预设安装 `nrm`，为 root 和远程用户配置腾讯 registry。明确的 `registry` 选项在 npm 包安装和配置时优先，跳过 `nrm`，不会临时将 npm 切换到其他 registry。
 - SSH 保留仅密钥认证和 Supervisor 服务管理，不引入官方 SSH Feature 的独立入口。
-- KVM Feature 2.x 使用 `with-kvm <命令> [参数...]`。当用户缺少设备读写权限时，需要免密 `sudo` 和 `setpriv`（util-linux）。仅为该命令及其子进程补充设备组，不修改用户组或设备权限。若设备属于 root 组且不可读写，请在宿主机配置专用设备组。未映射设备时直接执行命令。
+- 在独立容器中，用 `with-kvm <命令> [参数...]` 启动服务管理器。项目镜像已经配置此入口。设备未映射或用户已有读写权限时直接执行命令。其余情况需要免密 sudo、系统 Python 3、shadow-utils 的组管理命令和 util-linux 的 setpriv。
+- 设备 GID 被其他系统组占用时，初始化脚本在 100–999 范围内寻找空闲编号，迁移原组及其成员和容器内文件的组归属。它跳过挂载点，不跟随符号链接，不修改设备权限。若设备为 root 组、冲突组超出上述范围、账号数据库被挂载或迁移涉及特权文件，脚本会停止并报告原因。
+- 设备组成员关系保存在当前容器。初始化后启动的桌面进程和新登录的 SSH 会话会获得权限。已运行的进程需重新启动。
 - Supervisor 启动模拟器。使用项目镜像时，手动运行 `~/bin/start-appium.sh` 启动 Appium 和两个插件。独立 Feature 只安装服务器、驱动和插件。
 
 更新安装器后，运行受影响发行版的配置测试和真实安装检查，见[开发验证](../DEVELOPMENT.md#验证)。

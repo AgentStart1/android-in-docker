@@ -2,6 +2,6 @@
   "id": "kvm",
   "version": "2.0.0",
   "name": "Kvm",
-  "description": "Install with-kvm to run a command with the mapped KVM device group.",
+  "description": "Initialize the remote user’s KVM login group before starting container services.",
   "options": {}
 }

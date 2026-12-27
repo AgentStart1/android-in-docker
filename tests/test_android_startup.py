@@ -17,14 +17,10 @@ class AndroidStartupTests(unittest.TestCase):
             path = self.home / "bin" / f"{name}.sh"
             shutil.copyfile(ROOT / "tests/fixtures/android_step.py", path)
             path.chmod(0o755)
-        wrapper = self.home / "bin/with-kvm"
-        wrapper.write_text('#!/bin/bash\necho with-kvm >> "$STARTUP_LOG"\nexec "$@"\n')
-        wrapper.chmod(0o755)
         self.log = self.home / "steps"
 
     def start(self, **values):
         env = os.environ.copy()
-        env["PATH"] = f"{self.home}/bin:{env['PATH']}"
         env.pop("FAIL_SDK", None)
         env.update(HOME=str(self.home), STARTUP_LOG=str(self.log), **values)
         return run(["bash", ROOT / "base-scripts/start-android.sh"], env=env, check=False)
@@ -33,7 +29,7 @@ class AndroidStartupTests(unittest.TestCase):
         profile = str(self.home / "custom profile")
         result = self.start(ANDROID_PROFILE=profile)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.log.read_text().splitlines(), ["install-sdk:", f"create-avd:{profile}", "with-kvm", f"start-avd:{profile}"])
+        self.assertEqual(self.log.read_text().splitlines(), ["install-sdk:", f"create-avd:{profile}", f"start-avd:{profile}"])
 
     def test_sdk_failure_stops_startup_and_preserves_exit_code(self):
         result = self.start(FAIL_SDK="true")

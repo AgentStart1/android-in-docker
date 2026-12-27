@@ -41,3 +41,4 @@ RUN chmod +x /home/${USERNAME}/bin/*.sh
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
 EXPOSE 22 5555 4723
+CMD ["with-kvm", "./bin/entrypoint.sh"]
