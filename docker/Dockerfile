@@ -42,4 +42,4 @@ USER ${USERNAME}
 WORKDIR /home/${USERNAME}
 RUN mkdir -p Android/Sdk .android/avd .vscode/data .vscode/extensions .config/Code
 EXPOSE 22 5555 4723
-CMD ["with-kvm", "./bin/entrypoint.sh"]
+CMD ["with-kvm", "./bin/entrypoint.sh", "Android/Sdk", ".android/avd", ".vscode", ".config/Code"]

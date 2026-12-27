@@ -42,7 +42,7 @@ python3 scripts/build-image.py -b -S
 
 使用新版 Compose 前请重新构建桌面及 Android 镜像。`-S` 会创建缺失的 `logs` 目录和空的 `data/authorized_keys` 文件，保留已有文件的权限和内容。直接运行 Compose 时须提前创建这两个路径。容器用户需要能写入日志目录，SSH 授权文件以只读方式挂载。
 
-独立的 `volume-init` 服务只挂载历史记录、Firefox、VS Code、SDK 和 AVD 的七个命名卷。首次启动或用户 UID/GID 变化时会递归迁移这些卷的所有权，大型 SDK 和 AVD 可能需要较长时间。迁移成功后，后续启动仅检查卷根目录和空标记目录 `.desktop-owner-v1` 的属主。若需重新迁移，先停止使用该卷的容器，再删除对应的空标记目录。请勿将这些卷配置为指向宿主机目录的绑定卷。
+新命名卷使用 Docker 默认的目录初始化行为。启动 Supervisor 前会检查日志、运行目录、历史记录、Firefox、VS Code、SDK 和 AVD 目录。目录不存在或不可写时，启动脚本会报告路径、UID 和 GID，不自动迁移旧卷。上游 `android-profile` 的 SDK 安装脚本仍会递归调整 SDK 目录的所有权，请勿将宿主机 SDK 目录绑定到该位置。
 
 Docker 自动分配宿主端口，脚本启动后打印连接地址。可用服务如下：
 

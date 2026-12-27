@@ -80,7 +80,7 @@ def start_stack(config, args, env):
     command = compose_command(args.project_name)
     # Validate the real Compose interpolation before changing any running containers.
     actual = run([*command, "config", "--images"], env=env, capture=True).stdout.splitlines()
-    if set(actual) != {config.image_ref}:
+    if actual != [config.image_ref]:
         raise ValueError(f"Compose image differs from resolved image: {actual!r}")
     logs = ROOT / "logs"
     logs.mkdir(exist_ok=True)

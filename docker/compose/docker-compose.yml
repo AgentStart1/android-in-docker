@@ -1,25 +1,6 @@
 services:
-  volume-init:
-    image: ${IMAGE_REF:?Set IMAGE_REF or use python3 scripts/build-image.py}
-    user: "0:0"
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE]
-    entrypoint: ["/bin/sh", "/usr/local/lib/init-volumes.sh"]
-    volumes:
-      - bash_history:/managed/bash_history
-      - firefox_cache:/managed/firefox_cache
-      - firefox_config:/managed/firefox_config
-      - vscode_data:/managed/vscode_data
-      - vscode_config:/managed/vscode_config
-      - sdk_data:/managed/sdk_data
-      - avd_data:/managed/avd_data
   android:
     image: ${IMAGE_REF:?Set IMAGE_REF or use python3 scripts/build-image.py}
-    depends_on:
-      volume-init:
-        condition: service_completed_successfully
     ports:
     - '6080'
     - '5901'

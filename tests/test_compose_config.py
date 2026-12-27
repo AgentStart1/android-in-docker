@@ -27,12 +27,11 @@ class ComposeConfigTests(unittest.TestCase):
                     env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(self.path)}
                     services = json.loads(run([*self.compose, "config", "--format", "json"], env=env).stdout)["services"]
                     service = services["android"]
-                    init = services["volume-init"]
-                    self.assertEqual(init["image"], config.image_ref)
-                    self.assertEqual(service["depends_on"]["volume-init"]["condition"], "service_completed_successfully")
-                    self.assertTrue(all(v["type"] == "volume" for v in init["volumes"]))
-                    self.assertEqual({v["source"] for v in init["volumes"]},
-                                     {v["source"] for v in service["volumes"] if v["type"] == "volume"})
+                    self.assertEqual(set(services), {"android"})
+                    volumes = {v["target"] for v in service["volumes"] if v["type"] == "volume"}
+                    self.assertEqual(volumes, {f"{config.home}/{path}" for path in (
+                        ".desktop-in-docker", ".cache/mozilla/firefox", ".mozilla/firefox",
+                        ".vscode", ".config/Code", "Android/Sdk", ".android/avd")})
                     binds = [v for v in service["volumes"] if v["type"] == "bind"]
                     self.assertTrue(all(not v.get("bind", {}).get("create_host_path") for v in binds))
                     self.assertTrue(next(v for v in binds if v["target"].endswith("/authorized_keys"))["read_only"])

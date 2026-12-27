@@ -58,8 +58,7 @@ def compose(args):
             fail(f"docker compose {command} did not include compose files")
         print(f"fake docker compose {command}")
     elif command == "config":
-        for service in ("volume-init", "android"):
-            print(os.environ["IMAGE_REF"])
+        print(os.environ["IMAGE_REF"])
     elif command == "port":
         if len(rest) < 2:
             fail("docker compose port requires a service and port")
