@@ -81,13 +81,7 @@ def compose_command(project_name=None):
 
 
 def compose_environment(config, path):
-    env = {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(path.resolve())}
-    if not env.get("KVM_GID"):
-        try:
-            env["KVM_GID"] = str(Path("/dev/kvm").stat().st_gid)
-        except FileNotFoundError:
-            pass
-    return env
+    return {**os.environ, **config.persisted(), "ANDROID_ENV_FILE": str(path.resolve())}
 
 
 def start_stack(config, args, env):

@@ -80,10 +80,9 @@ with ZipFile('/tmp/local_probe-1.0-py3-none-any.whl', 'w') as wheel:
         with running_container(self.image, user="debian") as container:
             self.assertEqual(container.output("pip3", "config", "--global", "get", "global.index-url"), expected)
 
-    def test_kvm_groups_reused_and_assigned_to_user(self):
+    def test_without_kvm_device_groups_are_unchanged(self):
         with running_container(self.image, user="debian") as container:
-            self.assertEqual(container.output("getent", "group", "992").split(":")[0], "existingkvm")
-            self.assertTrue({"992", "993"}.issubset(set(container.output("id", "-G").split())))
+            self.assertEqual(container.output("with-kvm", "id", "-G"), container.output("id", "-G"))
 
 
 if __name__ == "__main__":

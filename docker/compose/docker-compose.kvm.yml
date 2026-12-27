@@ -1,6 +1,4 @@
 services:
   android:
-    group_add:
-      - "${KVM_GID:-993}"
     devices:
       - /dev/kvm

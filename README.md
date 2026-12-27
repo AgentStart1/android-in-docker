@@ -120,7 +120,7 @@ Android SDK 的 `avdmanager` 要求 JDK 17 或更高版本。Temurin 可选 17�
 
 ### KVM 加速
 
-Fedora 镜像在运行时加入 KVM 设备组，避免误加入其他系统组。CLI 自动读取本机设备 GID。直接使用 Compose 时，如果 Docker 宿主机的设备 GID 不是 993，请显式设置 `KVM_GID`。其他镜像保留原有的 992 和 993 组。
+各发行版统一使用 `with-kvm` 启动模拟器。它在容器内检查映射的 `/dev/kvm`，仅在当前用户缺少读写权限时读取设备 GID，并将它临时加入模拟器进程的附加组。SSH 和桌面会话的组保持不变。无需在宿主机设置组号。手动检查加速时，在容器内运行 `with-kvm emulator -accel-check`。
 
 `python3 scripts/build-image.py -S` 自动加载 `docker/compose/docker-compose.kvm.yml`，映射 `/dev/kvm`。在 Dev Container 中复用 Features 的项目必须自行配置设备映射。无需使用特权模式。模拟器加速设置由 Android profile 控制。
 

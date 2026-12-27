@@ -27,8 +27,7 @@ RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" PROVIDER="$JDK_PROVIDER" VERS
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/nodejs/install.sh
 RUN _REMOTE_USER="$USERNAME" SOURCE="$TOOL_SOURCE" bash /tmp/features/python/install.sh
 RUN _REMOTE_USER="$USERNAME" bash /tmp/features/ssh/install.sh
-# Fedora can assign the legacy KVM GIDs to PipeWire. Use the runtime device group instead.
-RUN if [ ! -f /etc/fedora-release ]; then _REMOTE_USER="$USERNAME" bash /tmp/features/kvm/install.sh; fi
+RUN bash /tmp/features/kvm/install.sh
 RUN _REMOTE_USER="$USERNAME" VERSION="$APPIUM_VERSION" bash /tmp/features/appium/install.sh
 RUN rm -rf /tmp/features
 

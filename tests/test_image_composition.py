@@ -83,6 +83,30 @@ class ImageCompositionTests(unittest.TestCase):
                 self.assertIn(f"{config.home}/Android/Sdk", targets)
                 self.assertIn(f"{config.home}/.android/avd", targets)
 
+    def test_kvm_access_as_selected_user(self):
+        run(["docker", "exec", self.container, "with-kvm", "python", "-c",
+             "import fcntl, os; assert os.getuid() != 0; "
+             "fd = os.open('/dev/kvm', os.O_RDWR); assert fcntl.ioctl(fd, 0xae00, 0) == 12"])
+
+    def test_kvm_group_tracks_device_without_changing_login_groups(self):
+        # This disposable container has no device mapping. Use a private file
+        # to exercise different GIDs without touching a real KVM device.
+        run(["docker", "run", "--rm", "--pull", "never", "--network", "none",
+             "--entrypoint", "bash", self.config.image_ref, "-ec", """
+            original=$(id -G)
+            login_groups=$(id -G "$(id -un)")
+            device=$(mktemp)
+            sudo -n ln -s "$device" /dev/kvm
+            sudo -n chown root "$device"
+            sudo -n chmod 660 "$device"
+            for gid in 18451 28742; do
+                sudo -n chgrp "$gid" "$device"
+                with-kvm bash -ec 'exec 3<>/dev/kvm; test "$(id -u)" != 0'
+                test "$(id -G)" = "$original"
+                test "$(id -G "$(id -un)")" = "$login_groups"
+            done
+        """])
+
     def test_saved_literal_configuration_reaches_container(self):
         for key, expected in {**self.literals, "VNC_PASSWD": self.config.password}.items():
             with self.subTest(key=key):

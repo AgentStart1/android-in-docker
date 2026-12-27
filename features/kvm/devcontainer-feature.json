@@ -1,7 +1,7 @@
 {
   "id": "kvm",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Kvm",
-  "description": "Install and configure kvm for desktop-based development containers.",
+  "description": "Install with-kvm to run a command with the mapped KVM device group.",
   "options": {}
 }
