@@ -1,16 +1,11 @@
 name: Check Dev Container Features
 
 on:
-  workflow_call:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
-    paths:
-      - 'features/**'
-      - 'scripts/prepare-feature-release.py'
-      - 'tests/test_feature_*.py'
-      - 'tests/support.py'
-      - '.github/workflows/check-features.yml'
-      - '.github/workflows/publish-features.yml'
+  workflow_call:
 
 permissions:
   contents: read
