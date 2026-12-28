@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'features/**'
+      - '!features/README.md'
       - 'scripts/prepare-feature-release.py'
       - '.github/workflows/publish-features.yml'
 
